@@ -1,0 +1,68 @@
+{
+  "name": "warframe-cbands",
+  "productName": "warframeCB&S",
+  "version": "0.1.0",
+  "description": "Companion desktop indipendente per prezzi, liquidità e messaggi di scambio su warframe.market.",
+  "author": "llllllllIIl",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "electron/bootstrap.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node node_modules/vite/bin/vite.js build",
+    "start": "node scripts/launch.mjs",
+    "demo": "node scripts/launch.mjs --demo",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:live": "node scripts/check-api.mjs",
+    "dist": "node scripts/package.mjs",
+    "dist:dir": "node scripts/package.mjs --dir",
+    "format": "node node_modules/prettier/bin/prettier.cjs --write .",
+    "format:check": "node node_modules/prettier/bin/prettier.cjs --check ."
+  },
+  "dependencies": {
+    "lucide-react": "1.82.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.11.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "prettier": "3.10.1",
+    "vite": "8.4.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.9"
+  },
+  "build": {
+    "appId": "io.warframecbands.desktop",
+    "productName": "warframeCB&S",
+    "artifactName": "warframeCBandS-${version}-win-x64.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "src/core/**/*",
+      "src/shared/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "electron/icon.ico",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "warframeCBandS-${version}-win-x64.exe"
+    }
+  }
+}

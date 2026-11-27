@@ -1,0 +1,32 @@
+name: Segnala un problema
+description: Errore dell'app o dei dati visualizzati
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versione e Windows
+      placeholder: "0.1.0, Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Modalità
+      options:
+        - Live
+        - Demo
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Passi per riprodurre il problema
+      description: Indica oggetto, variante, piattaforma, filtri e messaggio di errore. Non inserire credenziali.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento atteso e osservato
+    validations:
+      required: true

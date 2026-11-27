@@ -1,5 +1,5 @@
 export const APP_NAME = "warframeCB&S";
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 export const PLATFORMS = ["pc", "ps4", "xbox", "switch", "mobile"];
 export const DEFAULT_SETTINGS = Object.freeze({
   platform: "pc",
@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   minValue: 20,
   scanMode: "focused",
   scanLimit: 80,
+  legacyHistory: false,
+  theme: "system",
   ownName: "",
   notifications: false,
   autoStart: true,
@@ -25,7 +27,13 @@ export function validateSettings(input, previous = DEFAULT_SETTINGS) {
     if (!(key in DEFAULT_SETTINGS))
       throw new Error(`Impostazione sconosciuta: ${key}`);
     if (
-      ["crossplay", "ingameOnly", "notifications", "autoStart"].includes(key)
+      [
+        "crossplay",
+        "ingameOnly",
+        "notifications",
+        "autoStart",
+        "legacyHistory",
+      ].includes(key)
     ) {
       if (typeof value !== "boolean")
         throw new Error(`Valore non valido: ${key}`);
@@ -35,6 +43,9 @@ export function validateSettings(input, previous = DEFAULT_SETTINGS) {
     } else if (key === "scanMode") {
       if (!["focused", "all"].includes(value))
         throw new Error("Modalità di ricerca non valida.");
+    } else if (key === "theme") {
+      if (!["system", "light", "dark"].includes(value))
+        throw new Error("Tema non valido.");
     } else if (key === "ownName") {
       if (
         typeof value !== "string" ||

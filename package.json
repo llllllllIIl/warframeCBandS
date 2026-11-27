@@ -1,7 +1,7 @@
 {
   "name": "warframe-cbands",
   "productName": "warframeCB&S",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Companion desktop indipendente per prezzi, liquidità e messaggi di scambio su warframe.market.",
   "author": "llllllllIIl",
   "license": "MIT",
@@ -17,6 +17,7 @@
     "test:e2e": "node scripts/e2e.mjs",
     "test:live": "node scripts/check-api.mjs",
     "dist": "node scripts/package.mjs",
+    "dist:signed": "node scripts/package.mjs --signed",
     "dist:dir": "node scripts/package.mjs --dir",
     "format": "node node_modules/prettier/bin/prettier.cjs --write .",
     "format:check": "node node_modules/prettier/bin/prettier.cjs --check ."

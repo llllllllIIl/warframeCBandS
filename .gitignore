@@ -10,3 +10,7 @@ coverage/
 .DS_Store
 Thumbs.db
 *.tmp
+*.pfx
+*.p12
+*.pem
+*.key

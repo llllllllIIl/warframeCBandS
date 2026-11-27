@@ -1,8 +1,20 @@
-# Version 0.2.0 validation
+# Version 0.3.0 validation
 
 **English** · [Italiano](../VALIDATION.md)
 
 Validation date: **27 November 2026**, Windows x64, Node.js 26.13.0, Electron 45.5.0 and lockfile dependencies.
+
+## Current results
+
+Version 0.3.0 passes **39 deterministic tests** and **10 source/packaged Electron scenarios**. New coverage checks v2-only defaults, detail-only opt-in legacy history, concurrent request deduplication, disabled-history cleanup, fallback after a missing legacy route, persisted theme preferences, complete catalog coverage without repeated recent scans, and light/dark/system appearance. Screenshots of both themes are included in the README. Historical 0.2.0 results below remain dated context.
+
+The fresh **27 November 2026, 21:16:39–21:16:42 UTC (22:16 CET)** smoke check issued exactly **five public v2 GETs**, with legacy history disabled. All succeeded: catalog **3,893**; recent orders **306**; Arcane Energize book **1,433**, Revenant Prime Set **1,416**, Primed Continuity **1,263** raw orders. Exact normalization produced 4, 1 and 5 online variants respectively. The [machine-readable report](../assets/live-validation-2026-11-27.json) includes version, start/end times, context, route outcomes, durations and counts. No seller identities or game data are recorded. This is a point-in-time result, not a continuing availability guarantee.
+
+`npm run test:live` overwrites an ignored report in `artifacts/live-validation.json` on each explicit run, including failures. It makes no v1 request unless `-- --legacy` is supplied. The dashboard separately shows the age of the most recent successful API response. A complete 3,893-item Live pass was **not** benchmarked; documented 39-minute/48-second spacing floors are calculations, not measured end-to-end durations.
+
+The delivered 0.3.0 development binary is **not signed**. No code-signing certificate was present in the current Windows user store. Required-signing configuration is tested, but a trusted signed build cannot be validated without a certificate. See [release signing and verification](RELEASING.md). This limitation remains open; checksums do not replace publisher authentication.
+
+## Previous 0.2.0 results
 
 ## Engine and scan behavior
 

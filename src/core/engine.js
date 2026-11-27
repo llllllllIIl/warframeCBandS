@@ -14,6 +14,7 @@ import {
   qualifies,
   bargainOffers,
   buildWhisper,
+  withoutLegacyHistory,
 } from "./market.js";
 import { createDemo } from "./demo.js";
 
@@ -66,6 +67,8 @@ export class MarketEngine extends EventEmitter {
     this.closed = false;
     this.recentActivity = new Map();
     this.focusPool = [];
+    this.scanDurationMs = 600;
+    this.historyRevision = 0;
   }
   async initialize() {
     this.liveState = await this.store.load();
@@ -100,7 +103,10 @@ export class MarketEngine extends EventEmitter {
           this.items.has(a.item.slug) &&
           a.updatedAt > this.now() - 7 * 86400000
         )
-          this.analyses.set(a.id, a);
+          this.analyses.set(
+            a.id,
+            this.settings.legacyHistory ? a : withoutLegacyHistory(a),
+          );
       }
       this.cursor = Number.isInteger(saved.cursor)
         ? saved.cursor % Math.max(1, this.catalog.length)
@@ -146,6 +152,17 @@ export class MarketEngine extends EventEmitter {
           ? this.catalog.length
           : this.focusPool.length,
       coverage: this.coverage.size,
+      estimatedRemainingMs: Math.ceil(
+        Math.max(
+          0,
+          (this.settings.scanMode === "all"
+            ? this.catalog.length
+            : this.focusPool.length) - this.coverage.size,
+        ) *
+          Math.max(this.client.interval || 600, this.scanDurationMs) *
+          (this.settings.scanMode === "all" ? 1.25 : 1),
+      ),
+      lastSuccessfulRequestAt: this.client.lastSuccessAt || null,
       cycle: this.cycle,
       analyzedCount: all.length,
       freshCount: fresh.length,
@@ -334,6 +351,7 @@ export class MarketEngine extends EventEmitter {
   async tick() {
     if (!this.enabled || this.closed) return;
     const generation = this.generation;
+    let nextDelay = this.mode === "demo" ? 500 : 0;
     try {
       if (this.mode === "demo") {
         for (const analysis of this.analyses.values())
@@ -383,35 +401,62 @@ export class MarketEngine extends EventEmitter {
           this.items.has(s) &&
           this.now() - (this.lastWatchAt.get(s) || 0) >= 60000,
       );
-      // Reserve every third turn for the full catalog so recent activity cannot starve it.
+      // Visit each item once per cycle. Only one turn in five may refresh a
+      // watched item already covered; recent orders never restart the cursor.
       if (this.settings.scanMode === "focused") {
         let remaining = this.focusPool.filter((id) => !this.coverage.has(id));
         if (!remaining.length && this.focusPool.length) {
+          const wait = Math.min(
+            ...this.focusPool.map((id) =>
+              Math.max(
+                0,
+                60000 - (this.now() - (this.lastWatchAt.get(id) || 0)),
+              ),
+            ),
+          );
+          if (wait > 0) {
+            nextDelay = wait;
+            return;
+          }
           this.coverage.clear();
           this.cycle++;
           remaining = this.focusPool;
         }
         slug = remaining[0];
-      } else if (this.turn % 3 !== 0 && watched.length) slug = watched[0];
-      else if (this.turn % 3 !== 0 && this.recentQueue.length)
-        slug = this.recentQueue.shift();
-      else {
-        if (this.cursor >= this.catalog.length) {
+      } else {
+        if (this.coverage.size >= this.catalog.length) {
           this.cursor = 0;
           this.cycle++;
           this.coverage.clear();
         }
-        slug = this.catalog[this.cursor++]?.slug;
+        if (this.turn % 5 === 0 && watched.length) slug = watched[0];
+        while (!slug && this.recentQueue.length) {
+          const recent = this.recentQueue.shift();
+          if (this.items.has(recent) && !this.coverage.has(recent))
+            slug = recent;
+        }
+        while (!slug && this.cursor < this.catalog.length) {
+          const candidate = this.catalog[this.cursor++]?.slug;
+          if (!this.coverage.has(candidate)) slug = candidate;
+        }
+        if (!slug)
+          slug = this.catalog.find(
+            (item) => !this.coverage.has(item.slug),
+          )?.slug;
       }
       if (slug) {
+        const startedAt = this.now();
         await this.scan(this.items.get(slug));
         if (generation !== this.generation) return;
+        const elapsed = this.now() - startedAt;
+        if (elapsed > 0)
+          this.scanDurationMs = this.scanDurationMs * 0.8 + elapsed * 0.2;
         this.lastWatchAt.set(slug, this.now());
         if (this.settings.scanMode === "all" || this.focusPool.includes(slug))
           this.coverage.add(slug);
         this.scanCount++;
         this.lastItem = this.items.get(slug)?.name;
-      }
+      } else nextDelay = 1000;
       this.error = null;
       this.publish();
       if (this.now() - this.lastSaveAt > 15000) {
@@ -422,7 +467,7 @@ export class MarketEngine extends EventEmitter {
       if (generation === this.generation) this.handleError(error);
     } finally {
       if (generation === this.generation)
-        this.schedule(this.error ? 30000 : 500);
+        this.schedule(this.error ? 30000 : nextDelay);
     }
   }
   handleError(error) {
@@ -446,39 +491,22 @@ export class MarketEngine extends EventEmitter {
         orders = this.demo.books.get(item.slug);
         stats = this.demo.statistics.get(item.slug);
       } else {
+        const recentBook = this.books.get(item.slug);
+        if (priority <= 0 && recentBook && this.now() - recentBook.at < 60000)
+          return;
         orders = await this.client.request(
           `/v2/orders/item/${item.slug}`,
           this.settings,
           priority,
         );
         if (generation !== this.generation) return;
+        const cached = this.historyCache.get(item.slug);
         if (
-          !this.settings.crossplay &&
-          !item.bulkTradable &&
-          item.maxCharges == null &&
-          item.maxAmberStars == null &&
-          item.maxCyanStars == null &&
-          !item.subtypes.length
-        ) {
-          const cached = this.historyCache.get(item.slug);
-          if (cached && this.now() - cached.at < HISTORY_TTL)
-            stats = cached.data;
-          else {
-            try {
-              stats = await this.client.request(
-                `/v1/items/${item.slug}/statistics`,
-                this.settings,
-                -1,
-              );
-            } catch {
-              this.warning =
-                "Storico v1 non disponibile per alcuni oggetti. I riferimenti basati sulle inserzioni sono indicati come tali.";
-            }
-            this.historyCache.set(item.slug, { at: this.now(), data: stats });
-            if (this.historyCache.size > 256)
-              this.historyCache.delete(this.historyCache.keys().next().value);
-          }
-        }
+          this.settings.legacyHistory &&
+          cached &&
+          this.now() - cached.at < HISTORY_TTL
+        )
+          stats = cached.data;
       }
       if (generation !== this.generation) return;
       this.books.set(item.slug, { at: this.now(), orders });
@@ -514,7 +542,7 @@ export class MarketEngine extends EventEmitter {
           volume: null,
         });
       }
-      a.observations = a.observations.slice(-96);
+      a.observations = a.observations.slice(-192);
       this.analyses.set(a.id, a);
       if (
         this.mode === "live" &&
@@ -537,6 +565,63 @@ export class MarketEngine extends EventEmitter {
     if (!item) throw new Error("Oggetto non trovato.");
     let rows = [...this.analyses.values()].filter((a) => a.item.slug === slug);
     if (refresh || !rows.length) await this.scan(item, 2);
+    if (
+      this.mode === "live" &&
+      this.settings.legacyHistory &&
+      !this.settings.crossplay &&
+      !item.bulkTradable &&
+      item.maxCharges == null &&
+      item.maxAmberStars == null &&
+      item.maxCyanStars == null &&
+      !item.subtypes.length
+    ) {
+      const cached = this.historyCache.get(slug);
+      if (!cached || this.now() - cached.at >= HISTORY_TTL) {
+        const generation = this.generation;
+        const revision = this.historyRevision;
+        const key = `${generation}:${revision}:history:${slug}`;
+        if (!this.inflight.has(key))
+          this.inflight.set(
+            key,
+            (async () => {
+              let data = null;
+              let failed = false;
+              try {
+                data = await this.client.request(
+                  `/v1/items/${slug}/statistics`,
+                  this.settings,
+                  -1,
+                );
+              } catch {
+                failed = true;
+              }
+              if (
+                generation !== this.generation ||
+                revision !== this.historyRevision ||
+                !this.settings.legacyHistory
+              )
+                return;
+              if (failed)
+                this.warning =
+                  "Storico legacy opzionale non disponibile. Restano attivi prezzi v2 e osservazioni locali.";
+              this.historyCache.set(slug, { at: this.now(), data });
+              if (this.historyCache.size > 256)
+                this.historyCache.delete(this.historyCache.keys().next().value);
+              if (!this.books.has(slug)) await this.scan(item, 2);
+              const book = this.books.get(slug);
+              if (
+                generation === this.generation &&
+                revision === this.historyRevision &&
+                this.settings.legacyHistory &&
+                book
+              )
+                this.acceptAnalysis(item, book.orders, data);
+              this.publish(true);
+            })().finally(() => this.inflight.delete(key)),
+          );
+        await this.inflight.get(key);
+      }
+    }
     rows = [...this.analyses.values()].filter((a) => a.item.slug === slug);
     const row = variantKey
       ? rows.find((a) => a.variantKey === variantKey) || null
@@ -555,8 +640,19 @@ export class MarketEngine extends EventEmitter {
         next.scanMode !== this.settings.scanMode ||
         next.minValue !== this.settings.minValue ||
         next.scanLimit !== this.settings.scanLimit,
+      historyChanged = next.legacyHistory !== this.settings.legacyHistory,
       resume = this.enabled;
     this.settings = next;
+    if (historyChanged) {
+      this.historyRevision++;
+      this.historyCache.clear();
+      if (!next.legacyHistory) {
+        if (this.mode === "live")
+          for (const [id, a] of this.analyses)
+            this.analyses.set(id, withoutLegacyHistory(a));
+        this.warning = null;
+      }
+    }
     if (changed) {
       this.pause();
       this.generation++;

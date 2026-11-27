@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Info,
   Layers,
+  Moon,
   Pause,
   Play,
   Radio,
@@ -24,6 +25,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Star,
+  Sun,
   Telescope,
   TrendingUp,
   TriangleAlert,
@@ -92,6 +94,20 @@ function App() {
     [category, setCategory] = useState("all"),
     [page, setPage] = useState(0);
   const [offerSort, setOfferSort] = useState("discount");
+  const [darkTheme, setDarkTheme] = useState(false);
+  useEffect(() => {
+    const preference = state?.settings.theme || "system";
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark =
+        preference === "dark" || (preference === "system" && media.matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      setDarkTheme(dark);
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [state?.settings.theme]);
   const [listing, setListing] = useState({ rows: [], total: 0 }),
     [catalog, setCatalog] = useState([]);
   const [selected, setSelected] = useState(null),
@@ -476,6 +492,19 @@ function App() {
               </div>
             )}
           </div>
+          <button
+            className="icon-btn theme-toggle"
+            aria-label={darkTheme ? "Attiva tema chiaro" : "Attiva tema scuro"}
+            title={darkTheme ? "Tema chiaro" : "Tema scuro"}
+            disabled={Boolean(busy)}
+            onClick={() =>
+              execute("theme", () =>
+                api.settings({ theme: darkTheme ? "light" : "dark" }),
+              )
+            }
+          >
+            {darkTheme ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <span
             className={`status-pill ${state.mode === "demo" ? "demo" : state.error ? "error" : state.enabled ? "" : "paused"}`}
           >
@@ -795,7 +824,7 @@ function App() {
                               PREZZO <small>pl / unità</small>
                             </th>
                             <th>
-                              MEDIA 7G <small>chiusure dichiarate</small>
+                              RIFERIMENTO <small>fonte indicata sotto</small>
                             </th>
                             <th>
                               {view === "liquidity" ? "LIQUIDITÀ" : "SCONTO"}
@@ -873,14 +902,15 @@ function App() {
                               </td>
                               <td>
                                 <strong className="average">
-                                  {fmt(row.average)}
-                                  {row.average != null && <span> pl</span>}
+                                  {fmt(row.average ?? row.reference)}
+                                  {(row.average != null ||
+                                    row.reference != null) && <span> pl</span>}
                                 </strong>
                                 <small>
                                   {row.average == null && row.reference
-                                    ? `Rif. inserzioni ${fmt(row.reference)}`
+                                    ? "Mediana altre inserzioni"
                                     : row.dailyVolume != null
-                                      ? `${fmt(row.dailyVolume)} unità/giorno`
+                                      ? `Media 7g legacy · ${fmt(row.dailyVolume)} u/g`
                                       : "Storico assente"}
                                 </small>
                               </td>
@@ -1021,6 +1051,16 @@ function App() {
                           ? `Ricerca rapida: fino a ${state.settings.scanLimit} oggetti attivi più watchlist. Valore minimo ${state.settings.minValue} pl.`
                           : "Catalogo completo a rotazione, con priorità a ordini recenti e watchlist."}
                   </p>
+                  {state.mode === "live" && (
+                    <p className="scan-estimate">
+                      {state.enabled
+                        ? `Tempo residuo stimato: ~${Math.max(1, Math.ceil(state.estimatedRemainingMs / 60000))} min. `
+                        : ""}
+                      {state.lastSuccessfulRequestAt
+                        ? `Ultima risposta API: ${age(state.lastSuccessfulRequestAt)}.`
+                        : "In attesa della prima risposta API."}
+                    </p>
+                  )}
                 </div>
                 <div className="scan-progress">
                   <div>
@@ -1305,7 +1345,11 @@ function DetailPanel({
   const history =
     a?.history?.filter((p) => p.timestamp >= clock - days * 86400000) || [];
   const historical = history.length > 0;
-  const data = historical ? history : a?.observations || [];
+  const data = historical
+    ? history
+    : (a?.observations || []).filter(
+        (p) => p.timestamp >= clock - days * 86400000,
+      );
   return (
     <aside className="detail-panel panel" aria-label="Dettaglio oggetto">
       <div className="detail-heading">
@@ -1424,9 +1468,13 @@ function DetailPanel({
               </div>
               <div className="detail-substats">
                 <div>
-                  <span>Media chiusure 7g</span>
+                  <span>
+                    {a.average == null
+                      ? "Mediana altre inserzioni"
+                      : "Media chiusure 7g · legacy"}
+                  </span>
                   <strong>
-                    {fmt(a.average)} <small>pl</small>
+                    {fmt(a.average ?? a.askingMedian)} <small>pl</small>
                   </strong>
                 </div>
                 <div>
@@ -1440,7 +1488,7 @@ function DetailPanel({
                 <div className="chart-heading">
                   <h3>
                     {historical
-                      ? "Andamento del prezzo"
+                      ? "Storico chiusure · legacy"
                       : "Prezzi osservati dall’app"}
                   </h3>
                   <div>
@@ -1484,7 +1532,7 @@ function DetailPanel({
                         </defs>
                         <CartesianGrid
                           vertical={false}
-                          stroke="#eaf0f0"
+                          stroke="var(--border)"
                           strokeDasharray="3 4"
                         />
                         <XAxis
@@ -1524,11 +1572,15 @@ function DetailPanel({
                           formatter={(v, n) => [
                             fmt(v),
                             n === "price"
-                              ? "Prezzo medio · pl"
+                              ? historical
+                                ? "Prezzo medio · pl"
+                                : "Miglior inserzione · pl"
                               : "Volume dichiarato",
                           ]}
                           contentStyle={{
-                            border: "1px solid #e2e9e7",
+                            border: "1px solid var(--border)",
+                            background: "var(--surface)",
+                            color: "var(--ink)",
                             borderRadius: 9,
                             fontSize: 11,
                           }}
@@ -1568,7 +1620,7 @@ function DetailPanel({
                     <p>
                       {historical
                         ? "Storico insufficiente per il grafico."
-                        : "Lo storico non è disponibile. Il grafico apparirà dopo almeno due osservazioni a distanza di 15 minuti."}
+                        : "Il grafico usa prezzi v2 raccolti su questo PC (fino a 48 ore), non vendite concluse. Apparirà dopo due osservazioni a distanza di 15 minuti."}
                     </p>
                   </div>
                 )}
@@ -1873,6 +1925,29 @@ function SettingsPanel({ settings, onSave, busy, demo }) {
           />
         </div>
         <div className="settings-section">
+          <h3>Aspetto e storico</h3>
+          <div className="settings-grid">
+            <label>
+              Tema
+              <select
+                aria-label="Tema"
+                value={draft.theme}
+                onChange={(e) => field("theme", e.target.value)}
+              >
+                <option value="system">Segui Windows</option>
+                <option value="light">Chiaro</option>
+                <option value="dark">Scuro</option>
+              </select>
+            </label>
+          </div>
+          <Toggle
+            checked={draft.legacyHistory}
+            onChange={(v) => field("legacyHistory", v)}
+            label="Abilita storico legacy v1 (opzionale)"
+            note="API deprecata: viene interrogata solo aprendo il dettaglio di un oggetto compatibile, con cache di 6 ore. Il monitor automatico usa v2. Senza storico i volumi dichiarati non sono disponibili."
+          />
+        </div>
+        <div className="settings-section">
           <h3>Quanto cercare</h3>
           <div className="settings-grid">
             <label>
@@ -2016,6 +2091,7 @@ function Toggle({ checked, onChange, label, note }) {
         <small>{note}</small>
       </div>
       <input
+        aria-label={label}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}

@@ -4,13 +4,19 @@
 
 **A Windows trading desk for finding underpriced sellers, comparing prices and preparing manual trades on warframe.market.**
 
-Version **0.2.0**. The application interface is currently Italian; documentation is available in English and Italian. This project is independent of Digital Extremes and warframe.market. It reads public marketplace APIs, with no access to Warframe's process, memory, logs or files and no automated game input or messaging.
+Version **0.3.0**. The application interface is currently Italian; documentation is available in English and Italian. This project is independent of Digital Extremes and warframe.market. It reads public marketplace APIs, with no access to Warframe's process, memory, logs or files and no automated game input or messaging.
 
 The project title is **warframeCB&S**. The repository and executable use the technical name **warframeCBandS** for tool compatibility.
 
 > **Developer note — Cloudflare WARP:** on my personal development PC, live API access does not work while WARP is enabled and returns HTTP 403. This documents behavior observed on that PC, not a claim that WARP fails on every computer. [Connection troubleshooting](docs/en/TROUBLESHOOTING.md#cloudflare-warp-on-the-developers-personal-pc).
 
 ![Trading desk in demo mode; all displayed values are simulated](docs/assets/desktop-demo.png)
+
+**Appearance:** choose Light, Dark or Follow Windows in **Impostazioni → Tema**, or use the sun/moon button in the top bar. The saved choice also controls the native window theme. Demo preferences stay temporary.
+
+**Version 0.3.0:** monitoring and default details use **v2 only**. The reference is the median of at least five other distinct sellers, not an average of completed sales. Local charts retain up to 192 actual asking-price observations over 48 hours, sampled at least 15 minutes apart. Legacy v1 history is **off by default** and requested only for an opened, compatible detail after explicitly enabling **Impostazioni → Abilita storico legacy v1**. Its availability and declared volumes remain unsupported upstream. Disabling it removes cached historical references immediately.
+
+![Dark theme with simulated values](docs/assets/desktop-demo-dark.png)
 
 ## Where it helps
 
@@ -24,8 +30,8 @@ A discount alone does not establish resale demand. Check the variant, reference,
 
 - **Underpriced sellers:** up to the ten cheapest distinct sellers per variant, with seller name, status, price, reference, discount, estimated savings and a Buy button for that exact order.
 - **Quick filters:** maximum total lot price, minimum discount and minimum item reference value. Search by item or seller; sort by discount, lowest unit price or total savings per lot.
-- **Price and average:** current unit price and volume-weighted average of reported closed orders over seven days, where comparable history exists. Asking-price references are explicitly identified.
-- **Side chart:** historical averages and reported volumes over 7, 30 or 90 days. Without comparable history, the app only plots observations it actually collected.
+- **Price and reference:** current unit price and the median of other comparable asks by default. The optional legacy provider can add a clearly labeled seven-day average of reported closed orders.
+- **Side chart:** actual v2 asking-price observations collected locally over up to 48 hours. Optional legacy history adds 7/30/90-day reported averages and volume, when comparable.
 - **Liquidity:** a descriptive score based on online buyers, reported volume and spread.
 - **Buy and Flash sell:** retrieve current orders, prepare an exact-variant whisper and check the order again before copying it. Sending remains manual.
 - **Watchlist and full catalog search:** follow specific items or inspect any ordinary catalog item on demand.
@@ -42,10 +48,12 @@ Fast mode selects candidates from recent activity and known references, using ob
 
 Choose **Impostazioni → Modalità di ricerca → Catalogo completo** for the slower full-catalog rotation. Manual catalog search remains available in either mode. Fast mode cannot guarantee detection of every market offer or an unseen item's bargain when no qualifying recent activity or known reference is available.
 
+Full-catalog mode now advances through unvisited items on every ordinary turn, reuses recent-item coverage and permits at most one turn in five to refresh an already covered watchlist item. Background books are reused for 60 seconds. The redundant 500 ms post-request pause is removed in Live; the global **600 ms request-start spacing** is unchanged. A completed fast cycle waits before refreshing fresh books. The dashboard shows a remaining-time estimate and the last successful API response. With 3,893 items the HTTP-spacing floor alone is about **39 minutes** for a full pass (80 items: about **48 seconds**), before latency, watchlist refreshes, retries and interactive requests. These are theoretical floors, not measured full-pass times or guarantees.
+
 ## Windows executable
 
 ```text
-release/warframeCBandS-0.2.0-win-x64.exe
+release/warframeCBandS-0.3.0-win-x64.exe
 ```
 
 Double-click the **Windows x64 portable** executable. Node.js is not required on the destination computer. Initial runtime extraction can take a few seconds. Close an already running older version before opening the new executable, because the app uses a single-instance lock.
@@ -55,10 +63,12 @@ Live mode starts with fast search. If API access is blocked, the app displays th
 To launch demo mode directly in PowerShell:
 
 ```powershell
-& '.\release\warframeCBandS-0.2.0-win-x64.exe' --demo
+& '.\release\warframeCBandS-0.3.0-win-x64.exe' --demo
 ```
 
 The local binary is unsigned. Its SHA-256 checksum is delivered in `release/SHA256SUMS.txt`. The repository contains source and a Windows build workflow. Successful GitHub Actions runs upload the portable and its checksum as run artifacts; they do not automatically publish public releases.
+
+For certificate setup and the fail-closed `npm run dist:signed` build, read [Windows release signing](docs/en/RELEASING.md). The delivered binary remains unsigned until a trusted certificate is supplied.
 
 ## Usage
 
@@ -99,13 +109,13 @@ Reported closed volume is not a complete, independently verified record of in-ga
 | Full item order book | `GET https://api.warframe.market/v2/orders/item/{slug}`      |
 | Optional history     | `GET https://api.warframe.market/v1/items/{slug}/statistics` |
 
-**Updated live check, 27 November 2026:** following the initial HTTP 403 / Cloudflare block, subsequent checks retrieved real data: **3,893 catalog items**, **244 recent orders**, **1,434 Arcane Energize orders** and **176 legacy history buckets**. A PC Revenant Prime Set analysis found 77 sellers, 7 buyers, a 50 pl minimum ask, a seven-day average of about 52.1 pl and 89 historical points. These are dated observations, not current quotes or guaranteed results on another computer.
+**Latest live check: 27 November 2026, 22:16 CET (21:16 UTC), version 0.3.0.** All five public v2 GETs succeeded: **3,893 catalog items**, **306 recent orders**, and full books with **1,433 Arcane Energize**, **1,416 Revenant Prime Set**, and **1,263 Primed Continuity orders** before filtering. No v1 request was made. See the [timestamped JSON report](docs/assets/live-validation-2026-11-27.json) and [validation details](docs/en/VALIDATION.md). Counts are a dated snapshot, not current quotes.
 
 The developer reports that **WARP-enabled access fails on their personal development PC**. The app does not change WARP settings or bypass challenges. If you experience the same error, compare connectivity with WARP temporarily paused, then press **Riprova**, or **Passa a Live** from demo mode. See the [validation report](docs/en/VALIDATION.md).
 
 The official docs describe v1 as deprecated and unsupported. History is optional: v2 order monitoring continues when history is unavailable, using sufficiently supported asking-price references or actual local observations.
 
-All network operations share one queue, with at least **600 ms between starts** and one active HTTP request. Recent orders are requested at most once every 60 seconds; the endpoint returns up to 500 online-user orders from four hours. Catalog cache lifetime is 24 hours; history cache lifetime is six hours. Local observations are sampled every 15 minutes, retaining up to 96 points per variant for 48 hours. Timeouts, bounded retries and global `Retry-After` waits also apply to button requests.
+All network operations share one queue, with at least **600 ms between starts** and one active HTTP request. Recent orders are requested at most once every 60 seconds; the endpoint returns up to 500 online-user orders from four hours. Catalog cache lifetime is 24 hours; history cache lifetime is six hours. Local observations are sampled every 15 minutes, retaining up to 192 points per variant for 48 hours. Timeouts, bounded retries and global `Retry-After` waits also apply to button requests.
 
 Official references: [API introduction](https://docs.warframe.market/docs/intro/), [headers and limits](https://docs.warframe.market/docs/api/overview/), [catalog](https://docs.warframe.market/docs/api/manifests/), [orders](https://docs.warframe.market/docs/api/orders/), [models](https://docs.warframe.market/docs/data-models/), [API rules](https://docs.warframe.market/docs/rules/overview/) and [terms](https://warframe.market/tos). The terms ask developers to contact marketplace staff before making API applications public. This repository is initially private for personal development; its existence does not imply staff approval.
 

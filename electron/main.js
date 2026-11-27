@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   net,
+  nativeTheme,
   Notification,
   protocol,
   session,
@@ -90,13 +91,14 @@ else {
     },
   );
   await engine.initialize();
+  nativeTheme.themeSource = engine.settings.theme;
   window = new BrowserWindow({
     title: "warframeCB&S",
     width: 1520,
     height: 1000,
     minWidth: 1140,
     minHeight: 760,
-    backgroundColor: "#f5f7f9",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#111b26" : "#f5f7f9",
     show: false,
     autoHideMenuBar: true,
     icon: path.join(root, "electron", "icon.png"),
@@ -114,8 +116,14 @@ else {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   engine.on("state", (state) => {
-    if (window && !window.isDestroyed())
+    if (window && !window.isDestroyed()) {
+      if (nativeTheme.themeSource !== state.settings.theme)
+        nativeTheme.themeSource = state.settings.theme;
+      window.setBackgroundColor(
+        nativeTheme.shouldUseDarkColors ? "#111b26" : "#f5f7f9",
+      );
       window.webContents.send("market:changed", state);
+    }
   });
   function handle(channel, fn) {
     ipcMain.handle(channel, async (event, payload) => {

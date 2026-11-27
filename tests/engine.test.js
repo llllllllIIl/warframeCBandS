@@ -142,7 +142,7 @@ test("Cloudflare stops monitoring and leaves live data empty instead of silently
   assert.equal(engine.rows().total, 0);
   await engine.close();
 });
-test("full-catalog rotation retains its reserved turns despite a busy recent-order queue", async () => {
+test("full-catalog rotation visits every item without duplicate recent-order scans", async () => {
   const { engine } = await demoEngine();
   engine.mode = "live";
   engine.settings.scanMode = "all";
@@ -156,9 +156,13 @@ test("full-catalog rotation retains its reserved turns despite a busy recent-ord
   engine.schedule = () => {};
   engine.persist = async () => {};
   engine.recentQueue = Array(10).fill("adaptation");
-  for (let i = 0; i < 6; i++) await engine.tick();
-  assert.equal(scanned[2], engine.catalog[0].slug);
-  assert.equal(scanned[5], engine.catalog[1].slug);
+  for (let i = 0; i < engine.catalog.length; i++) await engine.tick();
+  assert.equal(new Set(scanned).size, engine.catalog.length);
+  assert.deepEqual(
+    new Set(scanned),
+    new Set(engine.catalog.map((i) => i.slug)),
+  );
+  assert.equal(engine.coverage.size, engine.catalog.length);
   engine.pause();
 });
 
@@ -240,9 +244,105 @@ test("focused mode bounds the active scan, skips low-value recent items and reta
   assert.ok(!engine.focusPool.includes("focus_item_2"));
   assert.equal(new Set(scanned).size, 11);
   assert.deepEqual(requests, ["/v2/orders/recent"]);
+  engine.now = () => Date.now() + 61000;
   await engine.tick();
   assert.equal(engine.cycle, 2);
   engine.pause();
+});
+
+test("automatic monitoring and default details use v2 only; local observations survive restarts", async () => {
+  const { engine, store } = await demoEngine();
+  engine.mode = "live";
+  engine.analyses.clear();
+  const requests = [];
+  engine.client.request = async (route) => {
+    requests.push(route);
+    if (route.startsWith("/v1/")) throw new Error("Legacy must not be called");
+    return engine.demo.books.get(route.split("/").at(-1));
+  };
+  const item = engine.items.get("arcane_energize");
+  await engine.scan(item);
+  const detail = await engine.detail({ slug: item.slug });
+  assert.equal(detail.analysis.history.length, 0);
+  assert.equal(detail.analysis.average, null);
+  assert.equal(detail.analysis.referenceKind, "asking");
+  assert.equal(detail.analysis.observations.length, 1);
+  await engine.setSettings({ theme: "dark" });
+  await engine.persist();
+  const saved = store.writes.at(-1);
+  const restarted = new MarketEngine(engine.client, {
+    load: async () => saved,
+    save: async () => {},
+  });
+  await restarted.initialize();
+  assert.equal(restarted.settings.theme, "dark");
+  assert.equal(
+    (await restarted.detail({ slug: item.slug })).analysis.observations.length,
+    1,
+  );
+  assert.equal(requests.length, 1);
+  await restarted.close();
+  await engine.close();
+});
+
+test("legacy enrichment is opt-in, detail-only, cached and removed immediately when disabled", async () => {
+  const { engine } = await demoEngine();
+  engine.mode = "live";
+  engine.analyses.clear();
+  const requests = [];
+  engine.client.request = async (route) => {
+    requests.push(route);
+    if (route.startsWith("/v1/"))
+      return engine.demo.statistics.get("arcane_energize");
+    return engine.demo.books.get("arcane_energize");
+  };
+  await engine.setSettings({ legacyHistory: true });
+  await engine.scan(engine.items.get("arcane_energize"));
+  assert.equal(requests.length, 1);
+  const [detail] = await Promise.all([
+    engine.detail({ slug: "arcane_energize" }),
+    engine.detail({ slug: "arcane_energize" }),
+  ]);
+  assert.ok(detail.analysis.history.length > 0);
+  await engine.detail({ slug: "arcane_energize" });
+  assert.equal(requests.filter((r) => r.startsWith("/v1/")).length, 1);
+  await engine.setSettings({ legacyHistory: false });
+  const cleaned = (await engine.detail({ slug: "arcane_energize" })).analysis;
+  assert.equal(cleaned.history.length, 0);
+  assert.equal(cleaned.dailyVolume, null);
+  assert.equal(cleaned.referenceKind, "asking");
+  assert.ok(cleaned.offers.every((o) => o.referenceKind !== "closed"));
+  await engine.close();
+});
+
+test("legacy failure leaves live v2 opportunities and local history usable", async () => {
+  const { engine } = await demoEngine();
+  engine.mode = "live";
+  engine.analyses.clear();
+  engine.client.request = async (route) => {
+    if (route.startsWith("/v1/")) throw new Error("Removed legacy endpoint");
+    return engine.demo.books.get("arcane_energize");
+  };
+  await engine.setSettings({ legacyHistory: true });
+  const result = await engine.detail({ slug: "arcane_energize" });
+  assert.equal(result.analysis.referenceKind, "asking");
+  assert.equal(result.analysis.observations.length, 1);
+  assert.ok(engine.rows({ query: "Arcane Energize" }).total > 0);
+  assert.match(engine.warning, /opzionale/);
+  await engine.close();
+});
+
+test("theme preferences persist without invalidating market data and reject unknown themes", async () => {
+  const { engine } = await demoEngine();
+  const count = engine.analyses.size;
+  for (const theme of ["dark", "light", "system"]) {
+    await engine.setSettings({ theme });
+    assert.equal(engine.settings.theme, theme);
+    assert.equal(engine.analyses.size, count);
+  }
+  await assert.rejects(engine.setSettings({ theme: "custom" }), /Tema/);
+  await assert.rejects(engine.setSettings({ legacyHistory: "yes" }));
+  await engine.close();
 });
 
 test("changing search scope invalidates cycle coverage and validates price and limit settings", async () => {
@@ -277,4 +377,52 @@ test("JSON persistence survives restarts and backs up a corrupt file", async () 
     )
       await rm(temp, { recursive: true, force: true });
   }
+});
+
+test("older cached history cannot silently enable the deprecated provider after upgrade", async () => {
+  const { engine } = await demoEngine();
+  const settings = { ...engine.settings };
+  delete settings.legacyHistory;
+  const data = {
+    settings,
+    catalog: engine.catalog,
+    analyses: [...engine.analyses.values()],
+    context: `${settings.platform}:${settings.crossplay}:${settings.ingameOnly}:${settings.ownName.toLowerCase()}`,
+  };
+  const upgraded = new MarketEngine(engine.client, {
+    load: async () => data,
+    save: async () => {},
+  });
+  await upgraded.initialize();
+  const detail = await upgraded.detail({ slug: "arcane_energize" });
+  assert.equal(upgraded.settings.legacyHistory, false);
+  assert.equal(detail.analysis.average, null);
+  assert.equal(detail.analysis.history.length, 0);
+  assert.equal(detail.analysis.referenceKind, "asking");
+  assert.ok(detail.analysis.offers.every((o) => o.referenceKind !== "closed"));
+  await upgraded.close();
+  await engine.close();
+});
+
+test("a late legacy response cannot restore history after the user disables it", async () => {
+  const { engine } = await demoEngine();
+  engine.mode = "live";
+  engine.analyses.clear();
+  let resolveHistory;
+  engine.client.request = (route) =>
+    route.startsWith("/v1/")
+      ? new Promise((resolve) => {
+          resolveHistory = resolve;
+        })
+      : Promise.resolve(engine.demo.books.get("arcane_energize"));
+  await engine.setSettings({ legacyHistory: true });
+  await engine.scan(engine.items.get("arcane_energize"));
+  const pending = engine.detail({ slug: "arcane_energize" });
+  await engine.setSettings({ legacyHistory: false });
+  resolveHistory(engine.demo.statistics.get("arcane_energize"));
+  const result = await pending;
+  assert.equal(result.analysis.history.length, 0);
+  assert.equal(result.analysis.referenceKind, "asking");
+  assert.equal(engine.historyCache.size, 0);
+  await engine.close();
 });

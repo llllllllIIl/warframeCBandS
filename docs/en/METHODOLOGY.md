@@ -2,6 +2,10 @@
 
 **English** · [Italiano](../METHODOLOGY.md)
 
+**Version 0.3.0:** monitoring and default details use **v2 only**. The reference is the median of at least five other distinct sellers, not an average of completed sales. Local charts retain up to 192 actual asking-price observations over 48 hours, sampled at least 15 minutes apart. Legacy v1 history is **off by default** and requested only for an opened, compatible detail after explicitly enabling **Impostazioni → Abilita storico legacy v1**. Its availability and declared volumes remain unsupported upstream. Disabling it removes cached historical references immediately.
+
+Full-catalog mode now advances through unvisited items on every ordinary turn, reuses recent-item coverage and permits at most one turn in five to refresh an already covered watchlist item. Background books are reused for 60 seconds. The redundant 500 ms post-request pause is removed in Live; the global **600 ms request-start spacing** is unchanged. A completed fast cycle waits before refreshing fresh books. The dashboard shows a remaining-time estimate and the last successful API response. With 3,893 items the HTTP-spacing floor alone is about **39 minutes** for a full pass (80 items: about **48 seconds**), before latency, watchlist refreshes, retries and interactive requests. These are theoretical floors, not measured full-pass times or guarantees.
+
 ## Accepted data and exact variants
 
 The catalog comes from the v2 `data` array. Orders require an ID, positive integer price, valid quantity, identified owner, usable whisper name and `online` or `ingame` status. Hidden orders, banned/offline users, your configured name, incompatible platforms and missing/out-of-range attributes are excluded. Bulk quantity must be a multiple of `perTrade`. Order IDs are deduplicated.
@@ -44,7 +48,7 @@ The default scope is up to **80 active items plus the watchlist**. New items ent
 
 Admission is a preliminary item selection step. It can use an order from any supported rank to decide to inspect the item; discount calculations always compare the exact rank and attributes. An unseen item with only a very cheap recent ask can be missed until other qualifying activity, manual inspection or watchlist inclusion supplies context. Fast mode does not cover every market offer.
 
-Coverage is measured against the active pool. Recent-activity refreshes retain visited items for the current cycle. Users can select the slower full-catalog mode, which reserves every third priority turn for catalog rotation. Network delays, retries and a larger watchlist can lengthen cycles.
+Coverage is measured against the active pool. Recent-activity refreshes retain visited items for the current cycle. Users can select the slower full-catalog mode, which visits unvisited items and bounds repeated watchlist refreshes. Network delays, retries and a larger watchlist can lengthen cycles.
 
 ## Liquidity score
 

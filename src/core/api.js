@@ -44,6 +44,13 @@ export class MarketClient {
         new ApiError("Endpoint non consentito.", "INVALID_PATH"),
       );
     }
+    if (path.startsWith("/v1/") && !settings.legacyHistory)
+      return Promise.reject(
+        new ApiError(
+          "Storico legacy disattivato nelle impostazioni.",
+          "LEGACY_DISABLED",
+        ),
+      );
     return new Promise((resolve, reject) => {
       this.queue.push({
         path,
@@ -88,7 +95,7 @@ export class MarketClient {
           signal: AbortSignal.timeout(12000),
           headers: {
             Accept: "application/json",
-            "User-Agent": `warframeCBandS/${VERSION} (independent personal desktop market companion)`,
+            "User-Agent": `warframeCBandS/${VERSION} (+https://github.com/llllllllIIl/warframeCBandS)`,
             Platform: settings.platform,
             Language: "en",
             ...(path.startsWith("/v2/")
@@ -161,6 +168,7 @@ export class MarketClient {
             "Formato storico legacy non riconosciuto.",
             "SCHEMA",
           );
+        this.lastSuccessAt = this.now();
         return json;
       }
       if (!Array.isArray(json.data))
@@ -168,6 +176,7 @@ export class MarketClient {
           "Formato API v2 non riconosciuto: atteso un elenco.",
           "SCHEMA",
         );
+      this.lastSuccessAt = this.now();
       return json.data;
     }
   }

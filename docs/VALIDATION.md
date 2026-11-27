@@ -1,8 +1,20 @@
-# Verifica della versione 0.2.0
+# Verifica della versione 0.3.0
 
 [English](en/VALIDATION.md) · **Italiano**
 
 Verifica del **27 novembre 2026**, Windows x64, Node.js 26.13.0, Electron 45.5.0 e dipendenze del lockfile.
+
+## Risultati attuali
+
+La 0.3.0 supera **39 test deterministici** e **10 scenari Electron su sorgenti e app impacchettata**. I nuovi controlli coprono uso iniziale solo v2, storico legacy su scelta esplicita e solo per dettaglio, deduplicazione delle richieste concorrenti, pulizia dei riferimenti disattivati, fallback con endpoint legacy assente, preferenza tema persistente, copertura completa senza ripetere i recenti e tema chiaro/scuro/sistema. Il README mostra entrambi i temi. I risultati 0.2.0 sotto rimangono come contesto datato.
+
+La verifica aggiornata del **27 novembre 2026, 21:16:39–21:16:42 UTC (22:16 CET)** ha eseguito esattamente **cinque GET pubbliche v2**, con storico legacy disattivato. Tutte riuscite: catalogo **3.893**, recenti **306**, book Arcane Energize **1.433**, Revenant Prime Set **1.416**, Primed Continuity **1.263** ordini prima dei filtri. La normalizzazione esatta ha prodotto rispettivamente 4, 1 e 5 varianti online. Il [report JSON](assets/live-validation-2026-11-27.json) contiene versione, orari, mercato, endpoint, durate e conteggi, senza identità dei venditori o dati del gioco. È un risultato puntuale, non una garanzia continua.
+
+`npm run test:live` aggiorna a ogni esecuzione esplicita `artifacts/live-validation.json`, ignorato da Git, anche in caso di errore. Nessuna v1 senza `-- --legacy`. La dashboard mostra separatamente l'età dell'ultima risposta API riuscita. **Non** è stato misurato un intero giro live da 3.893 oggetti: i limiti teorici di 39 minuti/48 secondi derivano dalla distanza HTTP, non da un benchmark completo.
+
+Il binario di sviluppo 0.3.0 consegnato **non è firmato**. Nel profilo Windows corrente non era presente un certificato di firma codice. È verificata la configurazione di build con firma obbligatoria, ma senza certificato non è possibile validare una build firmata attendibile. Vedi [firma e verifica delle release](RELEASING.md). Questo limite rimane aperto: un checksum non autentica l'autore.
+
+## Risultati precedenti 0.2.0
 
 ## Motore e ricerca
 

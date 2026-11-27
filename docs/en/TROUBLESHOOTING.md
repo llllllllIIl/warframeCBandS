@@ -16,7 +16,7 @@ WARP can change the IP used to reach a website: [official Cloudflare FAQ](https:
 
 ## Slow scans or low-value items
 
-Use **Impostazioni → Modalità di ricerca → Rapida**. Version 0.2.0 defaults to a **20 pl minimum reference value** and **80 active items per cycle plus the watchlist**. Increase the minimum or reduce the pool to focus scanning. A large watchlist still lengthens cycles.
+Use **Impostazioni → Modalità di ricerca → Rapida**. Version 0.3.0 defaults to a **20 pl minimum reference value** and **80 active items per cycle plus the watchlist**. Increase the minimum or reduce the pool to focus scanning. A large watchlist still lengthens cycles.
 
 The threshold does not exclude a sub-20 pl ask for an item with a qualifying higher reference. However, initial selection of unseen items depends on recent activity, so fast mode covers a subset. Search for a specific item and follow it, or select full-catalog mode for wider coverage.
 
@@ -38,8 +38,12 @@ The quote may have expired, the player may be offline, or price/availability may
 
 ## Settings and upgrades
 
-Changing markets invalidates quotes. Demo settings are temporary; save from Live mode for persistence. Close an older running version before opening 0.2.0. The monitor runs only while the app is open and does not start with Windows automatically.
+Changing markets invalidates quotes. Demo settings are temporary; save from Live mode for persistence. Close an older running version before opening 0.3.0. The monitor runs only while the app is open and does not start with Windows automatically.
 
 If a development install lacks Electron, run `node node_modules/electron/install.js`. Launch scripts support Windows folder names containing `&`. A corrupt cache is preserved automatically; with the app closed, you can rename `%APPDATA%\warframeCB&S\market-state.json` to start fresh while retaining a backup.
 
 For bug reports, include version, platform, exact variant, filters, Live/Demo mode, WARP state and the visible error. Do not include credentials. Clearly distinguish simulated values from live data.
+
+## Theme and missing history
+
+Choose **Impostazioni → Tema** or the sun/moon button. Local prices accumulate only while the app runs and need two samples at least 15 minutes apart. Legacy history is off by default; enable it explicitly only if needed. Keep minimum declared volume at 0 when using v2 alone; a positive volume filter requires comparable legacy data. See [release signing](RELEASING.md) for signature verification.

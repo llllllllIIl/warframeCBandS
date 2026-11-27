@@ -10,6 +10,12 @@ Il titolo del progetto è **warframeCB&S**. Il nome tecnico della repository e d
 
 ![Trading desk in modalità demo: tutti i valori sono simulati](docs/assets/desktop-demo.png)
 
+**Aspetto:** scegli Chiaro, Scuro o Segui Windows in **Impostazioni → Tema**, oppure usa il pulsante sole/luna in alto. La scelta salvata controlla anche il tema della finestra Windows. Le preferenze demo restano temporanee.
+
+**Versione 0.3.0:** monitor e dettagli iniziali usano **solo v2**. Il riferimento è la mediana di almeno cinque altri venditori distinti, non una media di vendite concluse. Il grafico locale conserva fino a 192 osservazioni reali dei prezzi richiesti nelle ultime 48 ore, distanziate di almeno 15 minuti. Lo storico v1 è **disattivato inizialmente**: viene richiesto solo aprendo un dettaglio compatibile dopo aver attivato **Impostazioni → Abilita storico legacy v1**. Disponibilità e volumi dichiarati restano non supportati a monte. Disattivandolo vengono eliminati subito i riferimenti storici in cache.
+
+![Tema scuro con valori simulati](docs/assets/desktop-demo-dark.png)
+
 > **Nota dello sviluppatore — Cloudflare WARP:** sul mio PC personale di sviluppo, con WARP attivo il monitor live non si collega alle API e restituisce HTTP 403. È un problema osservato su questo PC; non implica che WARP venga bloccato su tutti i computer. [Dettagli e prova di connessione](docs/TROUBLESHOOTING.md#cloudflare-warp-sul-pc-personale-dello-sviluppatore).
 
 ## Quando è utile
@@ -23,8 +29,8 @@ Il prezzo basso da solo non garantisce una rivendita: controlla variante, domand
 ## Funzioni
 
 - **Venditori sotto prezzo:** mostra fino ai dieci venditori distinti più economici per variante, filtrati per riferimento, sconto, risparmio, budget e volume. Ogni riga identifica il venditore online e apre il suo messaggio Buy.
-- **Prezzo e media:** mostra prezzo corrente per unità, media ponderata delle chiusure dichiarate negli ultimi 7 giorni e fonte del riferimento usato per lo sconto.
-- **Grafico laterale:** andamento delle medie e dei volumi dichiarati su 7, 30 o 90 giorni. In assenza di storico mostra solo osservazioni effettivamente raccolte dall’app.
+- **Prezzo e riferimento:** prezzo corrente per unità e mediana delle altre inserzioni comparabili come impostazione iniziale. Lo storico legacy opzionale aggiunge una media 7g delle chiusure dichiarate, etichettata come tale.
+- **Grafico laterale:** prezzi richiesti v2 effettivamente raccolti su questo PC, fino a 48 ore. Lo storico legacy opzionale aggiunge medie e volumi dichiarati a 7/30/90 giorni, quando comparabili.
 - **Liquidità:** classifica le varianti usando compratori online, volumi dichiarati e spread. Il punteggio è una stima, non una previsione certa dei tempi di vendita.
 - **Buy:** ricontrolla l’inserzione selezionata e prepara il messaggio di acquisto. Un ulteriore controllo avviene prima della copia negli appunti.
 - **Flash sell:** cerca il miglior ordine di acquisto online per la stessa variante e prepara il messaggio di vendita al prezzo effettivamente richiesto dal compratore.
@@ -37,7 +43,7 @@ Il prezzo basso da solo non garantisce una rivendita: controlla variante, domand
 La compilazione produce:
 
 ```text
-release/warframeCBandS-0.2.0-win-x64.exe
+release/warframeCBandS-0.3.0-win-x64.exe
 ```
 
 È un eseguibile **portable per Windows x64**: avvialo con doppio clic. Non richiede Node.js sul computer di destinazione. La prima estrazione del runtime può richiedere alcuni secondi. Chiudi una versione precedente già aperta prima di avviare la nuova: l’app usa una sola istanza alla volta.
@@ -47,10 +53,12 @@ Il programma apre la modalità live con ricerca rapida, valore minimo di riferim
 Per aprire direttamente la demo da PowerShell:
 
 ```powershell
-& '.\release\warframeCBandS-0.2.0-win-x64.exe' --demo
+& '.\release\warframeCBandS-0.3.0-win-x64.exe' --demo
 ```
 
 Il binario locale non è firmato digitalmente. Windows può mostrare la verifica di un autore sconosciuto. Il checksum SHA-256 della build consegnata è in `release/SHA256SUMS.txt`; sorgenti e workflow consentono di ricompilarlo.
+
+Per configurare un certificato e la build `npm run dist:signed`, che si interrompe se la firma non riesce, leggi [firma e release Windows](docs/RELEASING.md). Il binario consegnato resta non firmato finché non viene fornito un certificato attendibile.
 
 ## Come usarla
 
@@ -100,14 +108,16 @@ La formula completa e i casi limite sono in [docs/METHODOLOGY.md](docs/METHODOLO
 
 - Una sola coda di rete condivisa da monitor, ricerche e preparazione dei messaggi.
 - Almeno **600 ms tra gli inizi delle richieste**, una sola richiesta HTTP attiva: al massimo due inizi di richiesta in una finestra di un secondo.
-- Identità HTTP dedicata `warframeCBandS/0.2.0`, richieste pubbliche esclusivamente `GET`.
+- Identità HTTP dedicata `warframeCBandS/0.3.0`, richieste pubbliche esclusivamente `GET`.
 - Ordini recenti aggiornati al massimo una volta ogni 60 secondi; l’endpoint v2 restituisce fino a 500 ordini delle ultime quattro ore, non tutto il mercato in tempo reale.
 - Modalità rapida iniziale: fino a 80 oggetti selezionati da attività recente e riferimenti noti, più la watchlist. La copertura è riferita al gruppo attivo.
-- Modalità catalogo completo facoltativa: un turno ogni tre è riservato al catalogo quando c’è coda prioritaria; negli altri si aggiornano watchlist e ordini recenti.
-- Storico in cache per sei ore, catalogo per 24 ore; osservazioni locali ogni 15 minuti, fino a 96 punti per variante nelle ultime 48 ore.
+- Modalità completa: visita gli oggetti non ancora coperti; al massimo un turno su cinque aggiorna un elemento già coperto della watchlist.
+- Storico in cache per sei ore, catalogo per 24 ore; osservazioni locali ogni 15 minuti, fino a 192 punti per variante nelle ultime 48 ore.
 - I limiti di frequenza e le attese `Retry-After` valgono anche per le richieste avviate dai pulsanti. Sono previsti timeout e tentativi limitati per rete/429/509/5xx.
 
 Nella modalità completa, il primo giro sull’intero catalogo richiede tempo, anche ore, a seconda di quantità di oggetti, code prioritarie e latenza. La copertura a schermo è effettiva: l’app non promette di controllare ogni inserzione istantaneamente. I contratti personalizzati Riven/Lich/Sister non sono parte del catalogo di ordini ordinari supportato.
+
+La modalità completa ora visita elementi non ancora controllati a ogni turno ordinario, riutilizza la copertura dei recenti e dedica al massimo un turno su cinque al refresh di un elemento della watchlist già controllato. I book in background sono riutilizzati per 60 secondi. È rimossa la pausa aggiuntiva di 500 ms dopo la richiesta in Live; resta invariata la distanza globale di **600 ms fra gli inizi delle richieste**. Un ciclo rapido completo attende prima di rileggere book freschi. La dashboard mostra tempo residuo stimato e ultima risposta API riuscita. Con 3.893 oggetti, il solo limite HTTP impone circa **39 minuti** per un giro completo (80 oggetti: circa **48 secondi**), prima di latenza, refresh della watchlist, retry e richieste manuali. Sono limiti teorici, non tempi misurati dell’intero giro o garanzie.
 
 ## API e stato della verifica live
 
@@ -122,7 +132,7 @@ Endpoint utilizzati:
 
 Riferimenti primari: [introduzione](https://docs.warframe.market/docs/intro/), [header e limiti](https://docs.warframe.market/docs/api/overview/), [catalogo](https://docs.warframe.market/docs/api/manifests/), [ordini](https://docs.warframe.market/docs/api/orders/), [modelli](https://docs.warframe.market/docs/data-models/), [regole API](https://docs.warframe.market/docs/rules/overview/), [termini del servizio](https://warframe.market/tos).
 
-**Verifica live aggiornata al 27 novembre 2026:** dopo il blocco iniziale HTTP 403 / Cloudflare, le verifiche successive hanno ricevuto dati reali: **3.893 oggetti**, **244 ordini recenti**, **1.434 ordini per Arcane Energize** e **176 bucket storici legacy**. Il motore ha inoltre calcolato, per Revenant Prime Set su PC, 77 venditori, 7 compratori, prezzo minimo 50 pl, media 7g circa 52,1 pl e 89 punti storici. Sono valori di una verifica datata, non quotazioni correnti o risultati garantiti per altri computer.
+**Ultima verifica live: 27 novembre 2026, ore 22:16 CET (21:16 UTC), versione 0.3.0.** Riuscite tutte le cinque GET pubbliche v2: **3.893 oggetti**, **306 ordini recenti** e book con **1.433 ordini Arcane Energize**, **1.416 Revenant Prime Set** e **1.263 Primed Continuity**, prima dei filtri. Nessuna richiesta v1. Vedi [report JSON con orari](docs/assets/live-validation-2026-11-27.json) e [dettagli di verifica](docs/VALIDATION.md). I conteggi sono un’istantanea datata, non quotazioni correnti.
 
 Lo sviluppatore segnala che **WARP attivo non funziona sul proprio PC personale di sviluppo**. Il programma non cambia la configurazione WARP e non aggira le protezioni del sito. Se incontri lo stesso 403, puoi provare una connessione con WARP temporaneamente in pausa e premere **Riprova**, oppure **Passa a Live** se sei nella demo. [Rapporto di verifica](docs/VALIDATION.md).
 

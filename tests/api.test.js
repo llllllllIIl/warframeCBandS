@@ -104,8 +104,17 @@ test("network retries are bounded and legacy calls do not claim crossplay contex
   await live.client.request("/v1/items/test/statistics", {
     ...settings,
     crossplay: true,
+    legacyHistory: true,
   });
   assert.equal(live.calls[0].options.headers.Crossplay, undefined);
+});
+test("legacy access is disabled unless the user explicitly opts in", async () => {
+  const { client, calls } = fixture([]);
+  await assert.rejects(
+    client.request("/v1/items/test/statistics", settings),
+    (e) => e.code === "LEGACY_DISABLED",
+  );
+  assert.equal(calls.length, 0);
 });
 test("parses seconds, HTTP dates and malicious Retry-After values with bounded waits", () => {
   assert.equal(retryAfterMs("4", 0), 4000);

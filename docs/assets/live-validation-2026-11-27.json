@@ -1,0 +1,80 @@
+{
+  "version": "0.3.0",
+  "startedAt": "2026-11-27T21:16:39.533Z",
+  "context": {
+    "platform": "pc",
+    "crossplay": false,
+    "legacyHistory": false
+  },
+  "passed": true,
+  "endpoints": [
+    {
+      "route": "/v2/items",
+      "ok": true,
+      "durationMs": 445,
+      "count": 3893
+    },
+    {
+      "route": "/v2/orders/recent",
+      "ok": true,
+      "durationMs": 261,
+      "count": 306
+    },
+    {
+      "route": "/v2/orders/item/arcane_energize",
+      "ok": true,
+      "durationMs": 706,
+      "count": 1433
+    },
+    {
+      "route": "/v2/orders/item/revenant_prime_set",
+      "ok": true,
+      "durationMs": 556,
+      "count": 1416
+    },
+    {
+      "route": "/v2/orders/item/primed_continuity",
+      "ok": true,
+      "durationMs": 613,
+      "count": 1263
+    }
+  ],
+  "items": [
+    {
+      "slug": "arcane_energize",
+      "rawOrders": 1433,
+      "variants": 4,
+      "onlineSellers": 83,
+      "onlineBuyers": 14,
+      "referenceSources": [
+        "asking",
+        "none"
+      ]
+    },
+    {
+      "slug": "revenant_prime_set",
+      "rawOrders": 1416,
+      "variants": 1,
+      "onlineSellers": 72,
+      "onlineBuyers": 6,
+      "referenceSources": [
+        "asking"
+      ]
+    },
+    {
+      "slug": "primed_continuity",
+      "rawOrders": 1263,
+      "variants": 5,
+      "onlineSellers": 75,
+      "onlineBuyers": 9,
+      "referenceSources": [
+        "asking",
+        "none"
+      ]
+    }
+  ],
+  "catalogCount": 3893,
+  "recentCount": 306,
+  "completedAt": "2026-11-27T21:16:42.119Z",
+  "requests": 5
+}

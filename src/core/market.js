@@ -365,6 +365,40 @@ export function bargainOffers(analysis, settings, now = Date.now()) {
   );
 }
 
+// Cached v0.1/v0.2 rows may contain legacy references. Turning v1 off must
+// remove those references immediately, including for individual seller rows.
+export function withoutLegacyHistory(analysis) {
+  const offers = (analysis.offers || []).map((offer) => {
+    const reference = offer.askingMedian ?? null;
+    const saving = reference ? reference - offer.order.unitPrice : null;
+    return {
+      ...offer,
+      reference,
+      referenceKind: reference ? "asking" : "none",
+      saving,
+      discount: saving == null ? null : (saving / reference) * 100,
+    };
+  });
+  const first = offers[0];
+  return {
+    ...analysis,
+    offers,
+    history: [],
+    average: null,
+    dailyVolume: null,
+    volume7d: 0,
+    reference: first?.reference ?? null,
+    referenceKind: first?.referenceKind ?? "none",
+    saving: first?.saving ?? null,
+    discount: first?.discount ?? null,
+    liquidity: Math.round(
+      Math.min(35, analysis.buyCount * 3.5) +
+        (analysis.spread == null ? 0 : Math.max(0, 20 - analysis.spread / 2.5)),
+    ),
+    liquidityConfidence: "solo domanda attuale",
+  };
+}
+
 export function buildWhisper(item, order, intent, demo = false) {
   if (!["buy", "sell"].includes(intent)) throw new Error("Azione non valida.");
   const expected = intent === "buy" ? "sell" : "buy";

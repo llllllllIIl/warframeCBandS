@@ -2,6 +2,10 @@
 
 [English](en/ARCHITECTURE.md) · **Italiano**
 
+**Versione 0.3.0:** monitor e dettagli iniziali usano **solo v2**. Il riferimento è la mediana di almeno cinque altri venditori distinti, non una media di vendite concluse. Il grafico locale conserva fino a 192 osservazioni reali dei prezzi richiesti nelle ultime 48 ore, distanziate di almeno 15 minuti. Lo storico v1 è **disattivato inizialmente**: viene richiesto solo aprendo un dettaglio compatibile dopo aver attivato **Impostazioni → Abilita storico legacy v1**. Disponibilità e volumi dichiarati restano non supportati a monte. Disattivandolo vengono eliminati subito i riferimenti storici in cache.
+
+La modalità completa ora visita elementi non ancora controllati a ogni turno ordinario, riutilizza la copertura dei recenti e dedica al massimo un turno su cinque al refresh di un elemento della watchlist già controllato. I book in background sono riutilizzati per 60 secondi. È rimossa la pausa aggiuntiva di 500 ms dopo la richiesta in Live; resta invariata la distanza globale di **600 ms fra gli inizi delle richieste**. Un ciclo rapido completo attende prima di rileggere book freschi. La dashboard mostra tempo residuo stimato e ultima risposta API riuscita. Con 3.893 oggetti, il solo limite HTTP impone circa **39 minuti** per un giro completo (80 oggetti: circa **48 secondi**), prima di latenza, refresh della watchlist, retry e richieste manuali. Sono limiti teorici, non tempi misurati dell’intero giro o garanzie.
+
 ## Processi e confini
 
 ```mermaid
@@ -39,7 +43,7 @@ Rete, 429, 509 e 5xx prevedono fino a tre tentativi totali e un cooldown globale
 
 `src/core/engine.js` carica il catalogo completo per la ricerca manuale. La modalità rapida iniziale seleziona fino a 80 oggetti attivi da ordini recenti e riferimenti in cache, più gli oggetti in watchlist; il valore minimo iniziale è 20 pl. I prezzi recenti servono a selezionare i nuovi oggetti, mentre le opportunità usano il riferimento comparabile della variante. La watchlist precede gli altri elementi. La copertura conta gli oggetti controllati nel gruppo attivo e il rinnovo degli ordini recenti conserva gli elementi già visitati nel ciclo.
 
-Nella modalità completa facoltativa viene ruotato tutto il catalogo: un turno ogni tre è riservato alla rotazione, con watchlist e ordini recenti negli altri. Le tabelle delle opportunità mostrano fino a dieci venditori distinti per variante; le altre viste restano aggregate per variante. Cambiare piattaforma, crossplay, nome da escludere o filtro “in gioco” invalida analisi, book e messaggi preparati; risposte tardive di un altro contesto vengono ignorate.
+Nella modalità completa facoltativa viene ruotato tutto il catalogo: vengono visitati gli oggetti non ancora coperti, con al massimo un turno su cinque per refresh di watchlist già coperti. Le tabelle delle opportunità mostrano fino a dieci venditori distinti per variante; le altre viste restano aggregate per variante. Cambiare piattaforma, crossplay, nome da escludere o filtro “in gioco” invalida analisi, book e messaggi preparati; risposte tardive di un altro contesto vengono ignorate.
 
 Le tabelle sono paginate nel processo principale, 30 varianti per pagina. Il catalogo può essere cercato integralmente e restituisce fino a 60 corrispondenze per ricerca. I dettagli contengono solo lo storico dell’oggetto selezionato, riducendo il traffico IPC.
 

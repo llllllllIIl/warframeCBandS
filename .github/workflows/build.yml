@@ -46,6 +46,11 @@ jobs:
             $checksum = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256
             '{0}  {1}' -f $checksum.Hash.ToLowerInvariant(), $_.Name
           } | Set-Content -LiteralPath release/SHA256SUMS.txt -Encoding utf8
+      - name: Verify release integrity and record signature
+        shell: pwsh
+        run: |
+          $artifact = Get-ChildItem -LiteralPath release -Filter '*.exe' | Select-Object -First 1
+          & ./scripts/verify-release.ps1 -Path $artifact.FullName | Set-Content -LiteralPath release/signature-report.json -Encoding utf8
       - name: Upload portable
         uses: actions/upload-artifact@v4
         with:
@@ -53,6 +58,7 @@ jobs:
           path: |
             release/*.exe
             release/SHA256SUMS.txt
+            release/signature-report.json
           if-no-files-found: error
       - name: Upload test reports
         if: always()

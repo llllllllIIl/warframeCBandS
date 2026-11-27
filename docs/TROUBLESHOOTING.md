@@ -16,7 +16,7 @@ WARP può cambiare l’IP con cui la connessione raggiunge il sito: [FAQ ufficia
 
 ## Ricerca troppo lenta o oggetti di poco valore
 
-Usa **Impostazioni → Modalità di ricerca → Rapida**. La versione 0.2.0 parte da **20 pl di riferimento minimo** e **80 oggetti attivi per ciclo più la watchlist**. Puoi alzare il valore minimo o ridurre il gruppo attivo per concentrare il lavoro; una watchlist molto grande allunga comunque il ciclo.
+Usa **Impostazioni → Modalità di ricerca → Rapida**. La versione 0.3.0 parte da **20 pl di riferimento minimo** e **80 oggetti attivi per ciclo più la watchlist**. Puoi alzare il valore minimo o ridurre il gruppo attivo per concentrare il lavoro; una watchlist molto grande allunga comunque il ciclo.
 
 Il minimo non esclude un affare che costa meno di 20 pl se il suo riferimento è superiore alla soglia. La selezione iniziale dei nuovi oggetti dipende però dagli ordini recenti disponibili: la ricerca rapida copre un sottoinsieme del catalogo. Per oggetti specifici usa ricerca e watchlist; per l’intero catalogo scegli la modalità completa.
 
@@ -57,3 +57,7 @@ Il programma conserva il file originale con suffisso `.corrupt-<timestamp>` e ri
 ## Build e test
 
 Per segnalare un errore includi versione, mercato selezionato, passo che fallisce e messaggio visibile. Non allegare credenziali. Uno screenshot della modalità demo può essere utile per problemi di layout; specifica sempre se il problema riguarda dati reali o simulati.
+
+## Tema e storico assente
+
+Scegli **Impostazioni → Tema** o il pulsante sole/luna. I prezzi locali si raccolgono solo con app aperta: servono due campioni distanziati di almeno 15 minuti. Lo storico legacy è disattivato inizialmente; abilitalo esplicitamente solo se necessario. Mantieni il volume minimo dichiarato a 0 usando solo v2; un filtro positivo richiede dati legacy comparabili. Per controllare la firma vedi [release e firma](RELEASING.md).

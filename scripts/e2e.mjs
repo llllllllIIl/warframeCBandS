@@ -29,6 +29,7 @@ const addCheck = (message) => {
 try {
   const page = await application.firstWindow();
   page.setDefaultTimeout(10000);
+  await page.evaluate(() => window.market.settings({ theme: "light" }));
   previousClipboard = await application.evaluate(({ clipboard }) =>
     clipboard.readText(),
   );
@@ -241,6 +242,57 @@ try {
     fullPage: true,
   });
   addCheck("Pausa/ripresa e layout a 1600 e 1140 pixel");
+  await application.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(1600, 1180),
+  );
+  await page.evaluate(() => window.market.settings({ theme: "light" }));
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page
+    .getByRole("button", { name: "Attiva tema scuro", exact: true })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const palette = await page.evaluate(() => {
+    const main = getComputedStyle(document.querySelector(".main-shell"));
+    const panel = getComputedStyle(document.querySelector(".panel"));
+    const heading = getComputedStyle(document.querySelector("h1"));
+    return {
+      canvas: main.backgroundColor,
+      surface: panel.backgroundColor,
+      text: heading.color,
+    };
+  });
+  expect(palette).toEqual({
+    canvas: "rgb(17, 27, 38)",
+    surface: "rgb(25, 38, 52)",
+    text: "rgb(228, 237, 244)",
+  });
+  await page.screenshot({
+    path: path.join(output, "desktop-demo-dark.png"),
+    fullPage: true,
+  });
+  await page.screenshot({
+    path: path.join(root, "docs", "assets", "desktop-demo-dark.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
+  await expect(page.getByLabel("Tema", { exact: true })).toHaveValue("dark");
+  await expect(
+    page.getByLabel("Abilita storico legacy v1 (opzionale)", { exact: true }),
+  ).not.toBeChecked();
+  await page.getByLabel("Tema", { exact: true }).selectOption("system");
+  await page
+    .getByRole("button", { name: "Salva impostazioni", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Salva impostazioni", exact: true }),
+  ).toBeEnabled();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  addCheck(
+    "Tema scuro completo, preferenza chiaro/scuro/sistema e storico legacy disattivato inizialmente",
+  );
   expect(errors).toEqual([]);
   await writeFile(
     path.join(output, "e2e-report.json"),

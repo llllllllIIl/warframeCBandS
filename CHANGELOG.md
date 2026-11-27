@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.en.md) · **Italiano**
 
+## 0.3.0 — 2026-11-27
+
+- Tema chiaro/scuro/sistema completo, pulsante rapido e preferenza salvata anche per la finestra Windows.
+- Eliminata la dipendenza iniziale da v1 deprecata: monitor automatico solo v2; storico legacy su scelta esplicita, soltanto per il dettaglio, con deduplicazione e cache. Disattivandolo vengono rimossi i riferimenti storici già salvati.
+- Copertura completa più rapida senza richieste duplicate ai recenti; refresh watchlist limitati, riuso book 60 secondi, pausa Live superflua rimossa, stima tempi e ultima risposta riuscita visibili.
+- Report live ripetibile con orari: cinque GET v2 riuscite il 27 novembre 2026 alle 22:16 CET.
+- Build con firma obbligatoria, esclusione certificati da Git e verifica checksum/Authenticode. Binario di sviluppo ancora non firmato, in assenza di certificato configurato.
+- 39 test deterministici e 10 scenari desktop, inclusi tema e preferenza del sistema.
+
 ## 0.2.0 — 2026-11-27
 
 - Offerte per singolo venditore, fino ai dieci distinti più economici per variante, con nome, stato, risparmio e Buy dedicato.

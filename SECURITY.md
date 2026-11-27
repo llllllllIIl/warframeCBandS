@@ -1,5 +1,7 @@
 # Sicurezza
 
+[English](SECURITY.en.md) · **Italiano**
+
 ## Superficie supportata
 
 La prima versione supporta lettura di catalogo e ordini pubblici, storico opzionale, cache locale, esportazione CSV e preparazione di messaggi. Non richiede login e non tratta password o token del marketplace.

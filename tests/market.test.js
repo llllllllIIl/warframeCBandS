@@ -8,6 +8,7 @@ import {
   qualifies,
   buildWhisper,
   variantKey,
+  bargainOffers,
 } from "../src/core/market.js";
 import {
   DEFAULT_SETTINGS as settings,
@@ -253,7 +254,52 @@ test("settings reject unknown keys, invalid markets, strings and out-of-range va
     { minVolume: "5" },
     { endpoint: "http://attacker" },
     { ownName: "two names" },
+    { minValue: -1 },
+    { scanLimit: 5 },
+    { scanLimit: 20.5 },
+    { scanMode: "unlimited" },
   ])
     assert.throws(() => validateSettings(bad));
   assert.equal(validateSettings({ minDiscount: 25 }).minDiscount, 25);
+});
+
+test("finds several underpriced sellers and excludes each candidate from its own reference", () => {
+  const [a] = analyzeItem(
+    item,
+    [
+      order(0, 10),
+      order(1, 50),
+      ...Array.from({ length: 5 }, (_, i) => order(i + 2, 100)),
+    ],
+    null,
+    settings,
+    now,
+  );
+  const offers = bargainOffers(a, settings, now);
+  assert.deepEqual(
+    offers.map((o) => o.order.user.name),
+    ["Tenno_0", "Tenno_1"],
+  );
+  assert.deepEqual(
+    offers.map((o) => o.reference),
+    [100, 100],
+  );
+  assert.deepEqual(
+    offers.map((o) => o.saving),
+    [90, 50],
+  );
+  assert.equal(bargainOffers(a, { ...settings, maxPrice: 20 }, now).length, 1);
+  assert.equal(bargainOffers(a, settings, now + 180001).length, 0);
+});
+
+test("minimum item value applies to the reference while a bargain can cost less than that minimum", () => {
+  const [a] = analyzeItem(
+    item,
+    [order(0, 5), ...Array.from({ length: 5 }, (_, i) => order(i + 1, 35))],
+    null,
+    settings,
+    now,
+  );
+  assert.equal(qualifies(a, { ...settings, minValue: 20 }, now), true);
+  assert.equal(qualifies(a, { ...settings, minValue: 40 }, now), false);
 });

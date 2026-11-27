@@ -2240,3 +2240,80 @@ td .price span {
     transition: none !important;
   }
 }
+
+/* Individual underpriced seller offers and quick search controls. */
+.bargain-filters {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: #fafcfb;
+  border-bottom: 1px solid #e7eeea;
+}
+.bargain-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #84958b;
+  font-size: 8px;
+  flex: 1;
+  min-width: 78px;
+  position: relative;
+}
+.bargain-filters input,
+.bargain-filters select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #dfe8e3;
+  border-radius: 5px;
+  padding: 8px 7px;
+  background: #fff;
+  font-size: 10px;
+  color: #4e7060;
+}
+.bargain-filters small {
+  font-size: 6px;
+  color: #9eafa4;
+}
+.bargain-filters .btn {
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 9px;
+}
+.bargain-filters .offer-sort {
+  min-width: 125px;
+  flex: 1.4;
+  margin-bottom: 12px;
+}
+.bargains-table {
+  min-width: 710px;
+}
+.seller-cell {
+  max-width: 130px;
+}
+.seller-name {
+  display: block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8px;
+  font-weight: 500;
+  color: #658a75;
+}
+.saving-cell strong {
+  font-size: 11px;
+  color: #38835e;
+  font-weight: 600;
+}
+.saving-cell strong span {
+  font-size: 8px;
+  font-weight: 400;
+}
+.settings-fields {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

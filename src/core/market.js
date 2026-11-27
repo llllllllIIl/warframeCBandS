@@ -248,28 +248,39 @@ export function analyzeItem(
       last7.length >= 3 &&
       volume7d >= 10 &&
       last7.at(-1).timestamp >= now - 2 * DAY;
-    const otherSellers = bestSell
-      ? sells.filter((o) => o.user.id !== bestSell.user.id)
-      : [];
-    const askingMedian =
-      otherSellers.length >= 5
-        ? median(otherSellers.map((o) => o.unitPrice))
-        : null;
-    // Conservative reference: cap historical reference at the median of other live asks.
-    const reference = hasRecentHistory
-      ? askingMedian == null
-        ? historicalMedian
-        : Math.min(historicalMedian, askingMedian)
-      : askingMedian;
-    const referenceKind = hasRecentHistory
-      ? "closed"
-      : askingMedian != null
-        ? "asking"
-        : "none";
-    const saving =
-      bestSell && reference ? reference - bestSell.unitPrice : null;
-    const discount =
-      saving != null && reference > 0 ? (saving / reference) * 100 : null;
+    // Each candidate is compared with other distinct sellers in the full book.
+    // Keep at most ten candidates per variant to bound cache and IPC sizes.
+    const offers = sells.slice(0, 10).map((order) => {
+      const others = sells.filter((o) => o.user.id !== order.user.id);
+      const askingMedian =
+        others.length >= 5 ? median(others.map((o) => o.unitPrice)) : null;
+      const reference = hasRecentHistory
+        ? askingMedian == null
+          ? historicalMedian
+          : Math.min(historicalMedian, askingMedian)
+        : askingMedian;
+      const referenceKind = hasRecentHistory
+        ? "closed"
+        : askingMedian != null
+          ? "asking"
+          : "none";
+      const saving = reference ? reference - order.unitPrice : null;
+      return {
+        order,
+        askingMedian,
+        reference,
+        referenceKind,
+        saving,
+        discount: saving != null ? (saving / reference) * 100 : null,
+      };
+    });
+    const {
+      askingMedian = null,
+      reference = null,
+      referenceKind = "none",
+      saving = null,
+      discount = null,
+    } = offers[0] || {};
     const spread =
       bestSell && bestBuy
         ? Math.max(
@@ -295,6 +306,7 @@ export function analyzeItem(
       bestBuy,
       sells: sells.slice(0, 5),
       buys: buys.slice(0, 5),
+      offers,
       sellCount: sells.length,
       buyCount: buys.length,
       average,
@@ -321,6 +333,7 @@ export function qualifies(a, settings, now = Date.now()) {
   return Boolean(
     a.bestSell &&
     a.reference &&
+    a.reference >= (settings.minValue ?? 0) &&
     now - a.updatedAt <= FRESH_MS &&
     a.discount >= settings.minDiscount &&
     a.saving >= settings.minSaving &&
@@ -328,6 +341,27 @@ export function qualifies(a, settings, now = Date.now()) {
     (settings.minVolume === 0 ||
       (a.liquidityConfidence === "storico + domanda" &&
         a.dailyVolume >= settings.minVolume)),
+  );
+}
+
+export function bargainOffers(analysis, settings, now = Date.now()) {
+  if (now - analysis.updatedAt > FRESH_MS) return [];
+  const offers =
+    analysis.offers ||
+    (analysis.bestSell
+      ? [
+          {
+            order: analysis.bestSell,
+            reference: analysis.reference,
+            referenceKind: analysis.referenceKind,
+            askingMedian: analysis.askingMedian,
+            saving: analysis.saving,
+            discount: analysis.discount,
+          },
+        ]
+      : []);
+  return offers.filter((offer) =>
+    qualifies({ ...analysis, ...offer, bestSell: offer.order }, settings, now),
   );
 }
 

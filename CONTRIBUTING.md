@@ -1,5 +1,7 @@
 # Contribuire a warframeCB&S
 
+[English](CONTRIBUTING.en.md) · **Italiano**
+
 ## Preparazione
 
 Usa Node.js 24 o 26, esegui `npm ci`, poi `node node_modules/electron/install.js`. Per lavorare senza API live usa `npm run build` e `npm run demo`; per sviluppo con Vite usa `npm run dev -- --demo`.
@@ -11,7 +13,7 @@ Usa Node.js 24 o 26, esegui `npm ci`, poi `node node_modules/electron/install.js
 3. Non aggregare ranghi, lotti o attributi diversi per produrre opportunità artificiali.
 4. Mantieni tutte le chiamate nel client HTTP comune, con identificazione del progetto e limiti condivisi.
 5. Per modifiche ai calcoli o ai confini del bridge aggiungi un test del comportamento rilevante.
-6. Esegui `npm test`, `npm run build`, `npm run test:e2e` e `npm run format:check`.
+6. Per modifiche al codice esegui `npm test`, `npm run build`, `npm run test:e2e` e `npm run format:check`. Per sola documentazione controlla formattazione, link e coerenza; mantieni allineate le versioni italiana e inglese.
 
 ## Confini del progetto
 

@@ -1,53 +1,71 @@
-# Verifica della versione 0.1.0
+# Verifica della versione 0.2.0
 
-Verifica eseguita il **27 novembre 2026** su Windows x64, con Node.js 26.13.0, Electron 45.5.0 e dipendenze del lockfile.
+[English](en/VALIDATION.md) · **Italiano**
 
-## Motore e integrazione
+Verifica del **27 novembre 2026**, Windows x64, Node.js 26.13.0, Electron 45.5.0 e dipendenze del lockfile.
 
-`npm test`: **25 test superati**, senza accesso al gioco. Copertura di confronti fra ranghi e attributi esatti, medie ponderate, riferimenti senza duplicazioni per venditore, lotti, filtri di mercato, limiti HTTP condivisi, Retry-After, risposte HTML/403, ordini rimossi, variazioni di prezzo, scadenza dei messaggi, persistenza e separazione della demo.
+## Motore e ricerca
 
-`npm run format:check`: sorgenti e documentazione conformi al formatter. `git diff --check`: nessun errore di whitespace. `npm audit`, incluso lo sviluppo: **zero vulnerabilità note** al momento del controllo.
+`npm test`: **30 test superati** su prezzi e varianti esatte, medie ponderate, venditori distinti, riferimenti che escludono il candidato, più offerte per oggetto e acquisto del venditore selezionato. Sono coperti budget, minimo di riferimento, ricerca per venditore, scadenze, filtri di mercato, rate limit condiviso, Retry-After, risposte HTML/403, ordini rimossi e persistenza.
+
+I nuovi controlli verificano che un acquisto a 5 pl possa qualificarsi contro un riferimento di 35 pl con soglia minima 20 pl. Verificano anche il limite del gruppo rapido, l’esclusione preliminare di attività di basso valore/offline, l’inclusione della watchlist e l’assenza di riavvii del ciclo a ogni refresh dei recenti. La rotazione completa rimane verificata separatamente.
 
 ## Interfaccia desktop
 
-Test su Electron reale e sulla versione impacchettata in `release/win-unpacked/`: **sette scenari superati**, nessun errore del renderer:
+La suite Electron e la versione impacchettata hanno superato **nove scenari**:
 
-1. Avvio, sandbox del renderer, demo visibile e grafico con curva effettivamente disegnata.
-2. Ricerca del catalogo, intervalli del grafico e watchlist.
-3. Buy, anteprima con prezzo/rango e copia verificata negli appunti.
-4. Flash sell al miglior compratore e indisponibilità per un altro rango senza compratori.
-5. Classifica di liquidità e ricerca nell’intero catalogo.
-6. Modifica e salvataggio dei filtri, con stato vuoto quando nessuna offerta li soddisfa.
-7. Pausa/ripresa e layout senza overflow orizzontale a 1600 e 1140 pixel.
+1. Avvio, renderer isolato, demo esplicita e curva del grafico disegnata.
+2. Più venditori sotto prezzo, ordine Buy selezionato, budget e ordinamento.
+3. Ricerca catalogo, intervalli del grafico e watchlist.
+4. Buy, anteprima e copia effettiva negli appunti.
+5. Flash sell al miglior compratore e separazione fra ranghi.
+6. Liquidità e ricerca nell’intero catalogo.
+7. Minimo 20 pl, ciclo rapido da 80 oggetti e selezione della modalità completa.
+8. Salvataggio dei filtri e stato vuoto corretto.
+9. Pausa/ripresa e layout a 1600 e 1140 pixel.
 
-Gli E2E usano dati simulati e nomi fittizi, verificano che `window.require` e `window.process` siano assenti e ripristinano il testo degli appunti presente all’inizio del test. Gli screenshot dimostrativi sono stati ispezionati visivamente.
+I test desktop usano dati e giocatori simulati, controllano l’assenza di `window.require` e `window.process` e ripristinano il testo degli appunti iniziale. I report sono in `artifacts/e2e-report.json`. I test non effettuano scambi reali.
 
-## Binario
+## Binario e controlli
 
-`npm run dist`: portable Windows x64 generato correttamente, con metadati `warframeCB&S` e versione `0.1.0.0`. L’eseguibile non è firmato. Il checksum esatto è consegnato nel file `release/SHA256SUMS.txt`, insieme al binario locale; gli artifact compilati sono esclusi da Git.
+La build produce `release/warframeCBandS-0.2.0-win-x64.exe`, portable Windows x64 non firmato. Il checksum è in `release/SHA256SUMS.txt`. Gli E2E completi usano l’app impacchettata in `win-unpacked`; il wrapper portable viene verificato separatamente nell’avvio, perché non inoltra l’output diagnostico richiesto dal launcher E2E.
 
-È stato avviato anche il file portable finale, verificando estrazione del runtime, caricamento della pagina applicativa, disponibilità del bridge IPC e catalogo demo di 12 oggetti. Il wrapper portable non inoltra l’output diagnostico richiesto dal launcher E2E: i sette scenari completi sono quindi eseguiti sull’app impacchettata in `win-unpacked`, mentre il portable riceve un controllo separato di avvio.
+Formatting, link locali e whitespace vengono controllati prima del commit. Lo stato della CI remota è visibile nei [run GitHub Actions](https://github.com/llllllllIIl/warframeCBandS/actions); un risultato locale non equivale a un run remoto completato.
 
-## Accesso al servizio live
+## Dati live e WARP
 
-Il client diretto e il controllo d’avvio dell’app impacchettata hanno osservato **HTTP 403 / Cloudflare** dalla rete di sviluppo. Il controllo ha verificato modalità live, monitor sospeso, errore presente nell’interfaccia, catalogo vuoto e nessuna sostituzione automatica con dati demo.
+I primi controlli hanno osservato **HTTP 403 / Cloudflare**, con monitor sospeso e nessun passaggio automatico alla demo. **Lo sviluppatore segnala che sul proprio PC personale di sviluppo, con WARP attivo, la connessione live non funziona.** Questa è un’osservazione locale; non implica un blocco di WARP su ogni PC.
 
-**Non è stato verificato un flusso di prezzi live riuscito.** La compatibilità con il contratto v2 deriva dalla documentazione ufficiale e dai test con fixture; il funzionamento dalla rete dell’utilizzatore dipende dall’accessibilità del servizio. Lo storico v1 è opzionale e non supportato ufficialmente.
+Le verifiche successive del 27 novembre hanno avuto successo:
 
-## Controlli ripetibili
+| Controllo                | Risultato osservato           |
+| ------------------------ | ----------------------------- |
+| Catalogo v2              | 3.893 oggetti                 |
+| Ordini recenti           | 244                           |
+| Book Arcane Energize     | 1.434 ordini prima dei filtri |
+| Storico Arcane Energize  | 176 bucket legacy             |
+| Revenant Prime Set, PC   | 77 venditori, 7 compratori    |
+| Prezzo minimo / media 7g | 50 pl / circa 52,1 pl         |
+| Grafico comparabile      | 89 punti storici              |
+
+Una verifica aggiuntiva del motore 0.2.0 in Live ha selezionato **80 oggetti attivi** dal catalogo di 3.893: al primo oggetto controllato ha trovato **10 offerte valide sotto prezzo**.
+
+Sono istantanee datate e non quotazioni correnti. È stata verificata la lettura e l’analisi di dati reali; Buy e Flash sell sono provati in demo e non inviano messaggi automaticamente. I programmi di verifica non modificano WARP. L’accessibilità futura dipende da rete e servizio; lo storico v1 resta opzionale e non supportato ufficialmente.
+
+## Ripetere i controlli
 
 ```powershell
 npm ci
 node node_modules/electron/install.js
 npm test
+npm run format:check
 npm run build
 npm run test:e2e
 npm run dist
 $env:WFM_EXE = (Resolve-Path -LiteralPath 'release/win-unpacked/warframeCB&S.exe').Path
 npm run test:e2e
-node scripts/check-live-ui.mjs
 Remove-Item Env:WFM_EXE
 npm run test:live
 ```
 
-L’ultimo comando termina con errore se il servizio live è bloccato; non viene eseguito nella CI deterministica. La build GitHub Actions è definita separatamente e il suo stato deve essere controllato nel relativo run: questa verifica locale non equivale a un run CI remoto completato.
+`test:live` esegue soltanto letture pubbliche, termina con errore se la rete è bloccata ed è separato dalla CI deterministica.

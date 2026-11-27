@@ -1,179 +1,157 @@
 # warframeCB&S
 
-**Un trading desk desktop per risparmiare platini e preparare scambi manuali su warframe.market.**
+**English** · [Italiano](README.it.md)
 
-App Windows in italiano, indipendente da Digital Extremes e da warframe.market. Legge le API pubbliche del marketplace; non si collega al gioco, non legge o scrive memoria, non simula input e non invia messaggi automaticamente.
+**A Windows trading desk for finding underpriced sellers, comparing prices and preparing manual trades on warframe.market.**
 
-Il titolo del progetto è **warframeCB&S**. Il nome tecnico della repository e dell’eseguibile usa **warframeCBandS**, per compatibilità con GitHub e gli strumenti Windows.
+Version **0.2.0**. The application interface is currently Italian; documentation is available in English and Italian. This project is independent of Digital Extremes and warframe.market. It reads public marketplace APIs, with no access to Warframe's process, memory, logs or files and no automated game input or messaging.
 
-![Trading desk in modalità demo: tutti i valori sono simulati](docs/assets/desktop-demo.png)
+The project title is **warframeCB&S**. The repository and executable use the technical name **warframeCBandS** for tool compatibility.
 
-## Funzioni
+> **Developer note — Cloudflare WARP:** on my personal development PC, live API access does not work while WARP is enabled and returns HTTP 403. This documents behavior observed on that PC, not a claim that WARP fails on every computer. [Connection troubleshooting](docs/en/TROUBLESHOOTING.md#cloudflare-warp-on-the-developers-personal-pc).
 
-- **Opportunità:** individua inserzioni online sotto un riferimento comparabile, con soglie di sconto, risparmio, prezzo e volume.
-- **Prezzo e media:** mostra prezzo corrente per unità, media ponderata delle chiusure dichiarate negli ultimi 7 giorni e fonte del riferimento usato per lo sconto.
-- **Grafico laterale:** andamento delle medie e dei volumi dichiarati su 7, 30 o 90 giorni. In assenza di storico mostra solo osservazioni effettivamente raccolte dall’app.
-- **Liquidità:** classifica le varianti usando compratori online, volumi dichiarati e spread. Il punteggio è una stima, non una previsione certa dei tempi di vendita.
-- **Buy:** ricontrolla l’inserzione selezionata e prepara il messaggio di acquisto. Un ulteriore controllo avviene prima della copia negli appunti.
-- **Flash sell:** cerca il miglior ordine di acquisto online per la stessa variante e prepara il messaggio di vendita al prezzo effettivamente richiesto dal compratore.
-- **Catalogo e watchlist:** ricerca su tutti gli oggetti ordinari esposti dal catalogo v2; priorità di monitoraggio per gli oggetti seguiti.
-- **Esportazione CSV:** esporta la vista filtrata, con modalità, mercato, riferimenti, prezzo e data del controllo.
-- **Demo esplicita:** permette di provare tutte le funzioni con dati e giocatori fittizi, senza chiamate di rete e senza contaminare la cache live.
+![Trading desk in demo mode; all displayed values are simulated](docs/assets/desktop-demo.png)
 
-## Eseguibile Windows
+## Where it helps
 
-La compilazione produce:
+- Compare asking prices with a clearly identified reference before spending platinum.
+- Find online sellers offering the same exact variant below that reference.
+- Find online buyers for a manual Flash sell and inspect available demand.
+
+A discount alone does not establish resale demand. Check the variant, reference, order freshness and available buyers. Liquidity is an estimate; the app does not guarantee a sale, completion time or profit.
+
+## Features
+
+- **Underpriced sellers:** up to the ten cheapest distinct sellers per variant, with seller name, status, price, reference, discount, estimated savings and a Buy button for that exact order.
+- **Quick filters:** maximum total lot price, minimum discount and minimum item reference value. Search by item or seller; sort by discount, lowest unit price or total savings per lot.
+- **Price and average:** current unit price and volume-weighted average of reported closed orders over seven days, where comparable history exists. Asking-price references are explicitly identified.
+- **Side chart:** historical averages and reported volumes over 7, 30 or 90 days. Without comparable history, the app only plots observations it actually collected.
+- **Liquidity:** a descriptive score based on online buyers, reported volume and spread.
+- **Buy and Flash sell:** retrieve current orders, prepare an exact-variant whisper and check the order again before copying it. Sending remains manual.
+- **Watchlist and full catalog search:** follow specific items or inspect any ordinary catalog item on demand.
+- **CSV export:** exports filtered rows with seller, savings, reference source and observation time.
+- **Explicit demo mode:** synthetic prices and players, no network calls and no writes to the live cache.
+
+## Fast search and minimum platinum value
+
+Defaults are **20 pl minimum reference value**, **80 active items per cycle plus the watchlist**, **20% minimum discount** and **5 pl minimum savings per unit**. All are configurable. The initial maximum total lot price is 10,000 pl; reduce the budget filter to your actual spending limit.
+
+The 20 pl threshold applies to the **item's reference value per unit**, not the seller's asking price. A 35 pl reference with a 5 pl asking price can still qualify. New-item selection initially uses prices in recent orders; previously analyzed items can use comparable references cached within 24 hours. Watchlisted items are included in the scan regardless of value, while opportunity filters still apply.
+
+Fast mode selects candidates from recent activity and known references, using observed demand and liquidity when available. It scans a subset of the catalog to keep the cycle manageable. The active limit can be set from 10 to 300 items, plus the watchlist; network latency, queued requests and a large watchlist can still lengthen a cycle. There is no fixed cycle-time guarantee.
+
+Choose **Impostazioni → Modalità di ricerca → Catalogo completo** for the slower full-catalog rotation. Manual catalog search remains available in either mode. Fast mode cannot guarantee detection of every market offer or an unseen item's bargain when no qualifying recent activity or known reference is available.
+
+## Windows executable
 
 ```text
-release/warframeCBandS-0.1.0-win-x64.exe
+release/warframeCBandS-0.2.0-win-x64.exe
 ```
 
-È un eseguibile **portable per Windows x64**: avvialo con doppio clic. Non richiede Node.js sul computer di destinazione. La prima estrazione del runtime può richiedere alcuni secondi.
+Double-click the **Windows x64 portable** executable. Node.js is not required on the destination computer. Initial runtime extraction can take a few seconds. Close an already running older version before opening the new executable, because the app uses a single-instance lock.
 
-Il programma apre la modalità live. Se la rete o Cloudflare impediscono l’accesso alle API, mostra il motivo e offre di aprire la demo. Non sostituisce mai automaticamente i dati reali con una simulazione.
+Live mode starts with fast search. If API access is blocked, the app displays the error and offers an explicit switch to demo mode. Demo data never silently replaces live data.
 
-Per aprire direttamente la demo da PowerShell:
+To launch demo mode directly in PowerShell:
 
 ```powershell
-& '.\release\warframeCBandS-0.1.0-win-x64.exe' --demo
+& '.\release\warframeCBandS-0.2.0-win-x64.exe' --demo
 ```
 
-Il binario locale non è firmato digitalmente. Windows può mostrare la verifica di un autore sconosciuto. Il checksum SHA-256 della build consegnata è in `release/SHA256SUMS.txt`; sorgenti e workflow consentono di ricompilarlo.
+The local binary is unsigned. Its SHA-256 checksum is delivered in `release/SHA256SUMS.txt`. The repository contains source and a Windows build workflow. Successful GitHub Actions runs upload the portable and its checksum as run artifacts; they do not automatically publish public releases.
 
-## Come usarla
+## Usage
 
-1. Apri **Impostazioni**, scegli piattaforma e preferenze crossplay. Il mercato iniziale è PC, senza crossplay.
-2. Inserisci facoltativamente il tuo nome in gioco per escludere le tue inserzioni.
-3. Imposta lo sconto minimo, il risparmio per unità, il tetto di spesa per lotto e l’eventuale volume minimo dichiarato.
-4. Avvia il monitor. Il contatore di copertura indica quanta parte del catalogo è stata effettivamente controllata nel ciclo corrente.
-5. Seleziona un oggetto per leggere variante, grafico, riferimento e ordini online. Usa la stella per seguirlo.
-6. Premi **Buy** per un venditore, oppure **Flash sell** per il miglior compratore della variante selezionata.
-7. Controlla prezzo, quantità, rango e nome del giocatore nella finestra. Copia il messaggio e invialo manualmente quando vuoi.
+1. Open **Impostazioni** and choose your platform and crossplay preferences. The default market is PC without crossplay.
+2. Optionally enter your in-game name to exclude your own orders.
+3. Set your budget, minimum reference value, discount and savings. Keep fast mode for a smaller active scan.
+4. Open **Opportunità**, then inspect **Venditori sotto prezzo**. Rows identify individual sellers. Search by item or seller and choose a sort order.
+5. Select an item for its exact variant, chart, reference and order book. Use the star to follow it.
+6. Press **Buy** for a seller or **Flash sell** for the best matching online buyer.
+7. Review the fresh price, lot quantity, rank and player name. Copy the whisper and send it manually when you choose.
 
-Buy e Flash sell **non comprano o vendono da soli** e non pubblicano annunci. Non servono credenziali di warframe.market né credenziali del gioco.
+These actions do not purchase, sell, publish listings or contact players automatically. No game or marketplace credentials are required.
 
-## Quali prezzi vengono confrontati
+## Price methodology
 
-Ogni confronto mantiene separati **rango, cariche, stelle ambra/ciano, sottotipo e quantità per lotto**. Un mod a rango 0 non viene confrontato con lo stesso mod massimizzato. Il prezzo per unità è `platinum / perTrade`; il messaggio mantiene il prezzo totale del lotto e la quantità esatta.
+Comparisons keep **rank, charges, amber/cyan stars, subtype and lot size** separate. Unit price is `platinum / perTrade`; the whisper retains the total lot price and exact quantity.
 
-La **media 7g** è `somma(prezzo medio giornaliero × volume) / somma(volume)` su bucket legacy delle chiusure dichiarate, compatibili con rango e mercato. Non viene ricavata dalle semplici richieste di vendita.
+The seven-day average is `sum(daily average × daily volume) / sum(volume)` from comparable legacy reported-closed-order buckets. It is not calculated from asking prices.
 
-Per lo sconto:
+Each candidate's discount uses:
 
-1. Con almeno tre bucket recenti, dieci unità dichiarate e un bucket negli ultimi due giorni, si usa la media ponderata delle mediane giornaliere degli ultimi 7 giorni. Se disponibile, la mediana delle altre inserzioni online limita il riferimento storico verso il basso.
-2. Se manca uno storico idoneo, servono almeno **cinque altri venditori distinti** della stessa variante. Si usa la mediana dei loro prezzi richiesti e l’interfaccia indica **“su inserzioni”**. Questa non è una media di transazioni concluse.
-3. Se i dati non bastano, il riferimento rimane assente e l’oggetto non diventa un’opportunità.
+1. A weighted average of daily medians over seven days, if at least three recent buckets, ten reported units and a bucket within two days exist. When available, the median of other live asks caps that historical reference downward.
+2. Otherwise, the median asks of at least **five other distinct sellers** of the same variant, explicitly labeled as asking prices.
+3. No reference and no opportunity if comparable data is insufficient.
 
-Un singolo venditore con molte inserzioni non può aumentare artificialmente il numero dei comparabili. Gli ordini del venditore candidato sono esclusi dal riferimento delle altre inserzioni. Il filtro del prezzo massimo vale per il **lotto totale**, il risparmio minimo per **singola unità**.
+The candidate's own seller is excluded from its asking-price reference. One user cannot create extra comparables through repeated orders. The first ten cheapest distinct sellers are evaluated separately against the full comparable book. The maximum budget applies to the **total lot price**; minimum savings applies **per unit**.
 
-Lo storico legacy non viene usato per crossplay, lotti, cariche, stelle e sottotipi non rappresentati in modo sufficientemente preciso. Le opportunità scadono dopo tre minuti dall’ultimo controllo; prima di copiare si ricontrolla comunque l’ordine online. Una quotazione preparata scade dopo 60 secondi.
+Legacy history is not used for crossplay or bulk-tradable, charge, star and subtype combinations that cannot be compared precisely. Opportunities expire three minutes after their last check. Prepared quotes expire after 60 seconds; copying performs another availability and price check.
 
-Il volume riflette chiusure dichiarate dagli utenti del marketplace: non è un registro completo o verificato degli scambi nel gioco. Un ordine scomparso non viene contato come vendita. **Vendite frequenti e liquidità non garantiscono uno scambio né un profitto.**
+Reported closed volume is not a complete, independently verified record of in-game trades. Removed listings are not counted as sales. Read the full [methodology](docs/en/METHODOLOGY.md).
 
-La formula completa e i casi limite sono in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+## API access and live verification
 
-## Monitoraggio e copertura
+| Purpose              | Endpoint                                                     |
+| -------------------- | ------------------------------------------------------------ |
+| Catalog              | `GET https://api.warframe.market/v2/items`                   |
+| Recent activity      | `GET https://api.warframe.market/v2/orders/recent`           |
+| Full item order book | `GET https://api.warframe.market/v2/orders/item/{slug}`      |
+| Optional history     | `GET https://api.warframe.market/v1/items/{slug}/statistics` |
 
-- Una sola coda di rete condivisa da monitor, ricerche e preparazione dei messaggi.
-- Almeno **600 ms tra gli inizi delle richieste**, una sola richiesta HTTP attiva: al massimo due inizi di richiesta in una finestra di un secondo.
-- Identità HTTP dedicata `warframeCBandS/0.1.0`, richieste pubbliche esclusivamente `GET`.
-- Ordini recenti aggiornati al massimo una volta ogni 60 secondi; l’endpoint v2 restituisce fino a 500 ordini delle ultime quattro ore, non tutto il mercato in tempo reale.
-- Catalogo completo a rotazione, con un turno ogni tre riservato al catalogo quando c’è coda prioritaria; negli altri turni si aggiornano watchlist e attività recente.
-- Storico in cache per sei ore, catalogo per 24 ore; osservazioni locali ogni 15 minuti, fino a 96 punti per variante nelle ultime 48 ore.
-- I limiti di frequenza e le attese `Retry-After` valgono anche per le richieste avviate dai pulsanti. Sono previsti timeout e tentativi limitati per rete/429/509/5xx.
+**Updated live check, 27 November 2026:** following the initial HTTP 403 / Cloudflare block, subsequent checks retrieved real data: **3,893 catalog items**, **244 recent orders**, **1,434 Arcane Energize orders** and **176 legacy history buckets**. A PC Revenant Prime Set analysis found 77 sellers, 7 buyers, a 50 pl minimum ask, a seven-day average of about 52.1 pl and 89 historical points. These are dated observations, not current quotes or guaranteed results on another computer.
 
-Il primo giro sull’intero catalogo richiede tempo, anche ore, a seconda di quantità di oggetti, code prioritarie e latenza. La copertura a schermo è effettiva: l’app non promette di controllare ogni inserzione istantaneamente. I contratti personalizzati Riven/Lich/Sister non sono parte del catalogo di ordini ordinari supportato.
+The developer reports that **WARP-enabled access fails on their personal development PC**. The app does not change WARP settings or bypass challenges. If you experience the same error, compare connectivity with WARP temporarily paused, then press **Riprova**, or **Passa a Live** from demo mode. See the [validation report](docs/en/VALIDATION.md).
 
-## API e stato della verifica live
+The official docs describe v1 as deprecated and unsupported. History is optional: v2 order monitoring continues when history is unavailable, using sufficiently supported asking-price references or actual local observations.
 
-Endpoint utilizzati:
+All network operations share one queue, with at least **600 ms between starts** and one active HTTP request. Recent orders are requested at most once every 60 seconds; the endpoint returns up to 500 online-user orders from four hours. Catalog cache lifetime is 24 hours; history cache lifetime is six hours. Local observations are sampled every 15 minutes, retaining up to 96 points per variant for 48 hours. Timeouts, bounded retries and global `Retry-After` waits also apply to button requests.
 
-| Scopo                       | Endpoint                                                     |
-| --------------------------- | ------------------------------------------------------------ |
-| Catalogo                    | `GET https://api.warframe.market/v2/items`                   |
-| Attività recente            | `GET https://api.warframe.market/v2/orders/recent`           |
-| Ordini completi per oggetto | `GET https://api.warframe.market/v2/orders/item/{slug}`      |
-| Storico opzionale           | `GET https://api.warframe.market/v1/items/{slug}/statistics` |
+Official references: [API introduction](https://docs.warframe.market/docs/intro/), [headers and limits](https://docs.warframe.market/docs/api/overview/), [catalog](https://docs.warframe.market/docs/api/manifests/), [orders](https://docs.warframe.market/docs/api/orders/), [models](https://docs.warframe.market/docs/data-models/), [API rules](https://docs.warframe.market/docs/rules/overview/) and [terms](https://warframe.market/tos). The terms ask developers to contact marketplace staff before making API applications public. This repository is initially private for personal development; its existence does not imply staff approval.
 
-Riferimenti primari: [introduzione](https://docs.warframe.market/docs/intro/), [header e limiti](https://docs.warframe.market/docs/api/overview/), [catalogo](https://docs.warframe.market/docs/api/manifests/), [ordini](https://docs.warframe.market/docs/api/orders/), [modelli](https://docs.warframe.market/docs/data-models/), [regole API](https://docs.warframe.market/docs/rules/overview/), [termini del servizio](https://warframe.market/tos).
+## Local development and builds
 
-**Verifica del 27 novembre 2026:** dalla rete dell’ambiente di sviluppo, gli endpoint live hanno risposto HTTP 403 con pagina Cloudflare. I percorsi v2 sono implementati secondo la documentazione ufficiale, con validazione del contratto e test deterministici. La ricezione di prezzi reali non è stata verificata in questo ambiente. Il programma segnala il blocco e non tenta di aggirarlo.
-
-La documentazione ufficiale dichiara v1 deprecata e non supportata. Lo storico è quindi opzionale: se smette di funzionare, il resto dell’app continua a usare v2 e indica i riferimenti basati su inserzioni. Dopo la rimozione di v1 lo storico locale continuerà a crescere soltanto mentre l’app è aperta.
-
-Le regole del marketplace possono cambiare. Prima di rendere pubblica un’app che usa queste API, i [termini del servizio, sezione 11](https://warframe.market/tos) chiedono di contattare lo staff di warframe.market. La repository iniziale è destinata a uso personale/privato; non implica l’approvazione dello staff.
-
-## Sviluppo locale
-
-Richiede Windows x64, Git e Node.js 24 o 26 con npm. Versioni dirette e lockfile sono inclusi. Il progetto non dipende da un backend da installare o da servizi a pagamento.
+Use Windows x64 and Node.js 24 or 26 with npm. Direct dependencies and the dependency graph are pinned in the lockfile.
 
 ```powershell
 npm ci
 node node_modules/electron/install.js
 npm run dev
-```
-
-Il secondo comando assicura che il runtime Electron sia scaricato anche se npm ha sospeso gli script delle dipendenze. Per avviare il codice già compilato:
-
-```powershell
+# Or, using the production bundle:
 npm run build
 npm start
-# Oppure:
 npm run demo
-```
-
-Per creare il portable Windows:
-
-```powershell
+# Build the portable:
 npm run dist
 ```
 
-`npm run dist:dir` genera invece la cartella `release/win-unpacked/`. I launcher invocano i file JavaScript direttamente per funzionare anche da cartelle Windows contenenti `&`, come la cartella originale di questo progetto.
-
-## Verifiche
+The explicit Electron installation command also works when npm has paused dependency lifecycle scripts. `npm run dist:dir` generates `release/win-unpacked/`. Launchers invoke JavaScript files directly to support Windows paths containing `&`.
 
 ```powershell
 npm test
+npm run format:check
 npm run build
 npm run test:e2e
 npm run test:live
 npm audit
 ```
 
-- I test del motore verificano calcoli, filtri, varianti, coda HTTP, retry, messaggi, disponibilità e persistenza.
-- Gli E2E avviano **Electron reale in modalità demo**: grafico, ricerca, watchlist, Buy, Flash sell, appunti, ranghi, impostazioni e layout. Non fanno trading e non dipendono dall’accesso live alle API.
-- `test:live` legge tre endpoint pubblici e prova lo storico; termina con errore esplicito se la rete è bloccata. Non è parte dei test deterministici di CI.
-- Screenshot e report dei test sono scritti in `artifacts/`, esclusa da Git. Lo screenshot demo della documentazione è in `docs/assets/`.
+Engine tests use deterministic fixtures. Desktop E2E tests launch real Electron in demo mode and verify seller selection, budget filters, minimum value, scan settings, charts, Buy, Flash sell and clipboard behavior. `test:live` performs read-only public API checks and reports connection failures; it is separate from deterministic CI. Reports and screenshots are saved under ignored `artifacts/`.
 
-Per verificare anche il programma impacchettato:
+To test the packaged app:
 
 ```powershell
-$env:WFM_EXE = (Resolve-Path '.\release\win-unpacked\warframeCB&S.exe').Path
+$env:WFM_EXE = (Resolve-Path -LiteralPath 'release/win-unpacked/warframeCB&S.exe').Path
 npm run test:e2e
 Remove-Item Env:WFM_EXE
 ```
 
-Il workflow [build.yml](.github/workflows/build.yml) esegue i test su Windows e carica il portable e i checksum come artifact del run. Non pubblica automaticamente release pubbliche.
+## Documentation and privacy
 
-## Struttura
+Read [architecture](docs/en/ARCHITECTURE.md), [methodology](docs/en/METHODOLOGY.md), [troubleshooting](docs/en/TROUBLESHOOTING.md), [validation](docs/en/VALIDATION.md), [contributing](CONTRIBUTING.en.md), [security](SECURITY.en.md) and the [changelog](CHANGELOG.en.md). Each translated document links to its Italian counterpart.
 
-```text
-electron/         bootstrap, finestra desktop, bridge IPC e icona
-src/core/         client API, analisi, monitor, cache e fixture demo
-src/shared/       impostazioni e costanti condivise
-src/ui/           dashboard React e stili locali
-scripts/          sviluppo, compilazione, test desktop e controllo API
-tests/            test deterministici senza accesso al gioco
-docs/             architettura, metodologia, utilizzo e verifica
-.github/          CI, template issue e pull request
-```
+The stack is Electron, React, Vite, Recharts and Lucide. The renderer follows [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security): sandbox, context isolation, Node disabled, a local application protocol and a restricted IPC bridge.
 
-Stack: Electron, React, Vite, Recharts e Lucide. Nessun font, script o componente remoto è necessario per visualizzare l’interfaccia. La sicurezza del processo renderer segue le [indicazioni Electron](https://www.electronjs.org/docs/latest/tutorial/security): sandbox, context isolation, Node disabilitato, protocollo applicativo locale e IPC limitato.
+Preferences, watchlist, catalog and analyses are stored in `%APPDATA%\warframeCB&S\market-state.json`. Corrupt caches are preserved with a `.corrupt-<timestamp>` suffix. Demo analyses and preferences do not enter the live cache. The app has no application telemetry, stored passwords, access to Warframe files or background service after its windows are closed. The marketplace sees the IP used by your connection, including a WARP/VPN egress IP when applicable. Clipboard changes only follow a user copy action; item pages open in the default browser on request.
 
-## Dati locali e privacy
-
-Preferenze, watchlist, catalogo e analisi sono in `%APPDATA%\warframeCB&S\market-state.json`. I file della demo non vengono salvati nella cache live. In caso di cache danneggiata viene conservata una copia `.corrupt-<timestamp>` e l’app riparte con dati nuovi.
-
-Nessuna telemetria applicativa, nessuna password, nessun accesso ai file di Warframe, nessun servizio in background a finestra chiusa. Le richieste espongono al marketplace il normale indirizzo IP di rete. Gli appunti cambiano solo quando premi **Copia messaggio**. L’apertura della pagina di un oggetto avviene nel browser predefinito su tua richiesta.
-
-Per segnalazioni e contributi leggi [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) e [CHANGELOG.md](CHANGELOG.md). Codice distribuito con [licenza MIT](LICENSE). Nomi, marchi e contenuti relativi a Warframe appartengono ai rispettivi titolari.
+Source is licensed under [MIT](LICENSE). Warframe names, trademarks and related content belong to their respective owners.

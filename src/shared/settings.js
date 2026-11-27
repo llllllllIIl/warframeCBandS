@@ -1,5 +1,5 @@
 export const APP_NAME = "warframeCB&S";
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const PLATFORMS = ["pc", "ps4", "xbox", "switch", "mobile"];
 export const DEFAULT_SETTINGS = Object.freeze({
   platform: "pc",
@@ -9,6 +9,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   minSaving: 5,
   maxPrice: 10000,
   minVolume: 0,
+  minValue: 20,
+  scanMode: "focused",
+  scanLimit: 80,
   ownName: "",
   notifications: false,
   autoStart: true,
@@ -29,6 +32,9 @@ export function validateSettings(input, previous = DEFAULT_SETTINGS) {
     } else if (key === "platform") {
       if (!PLATFORMS.includes(value))
         throw new Error("Piattaforma non valida.");
+    } else if (key === "scanMode") {
+      if (!["focused", "all"].includes(value))
+        throw new Error("Modalità di ricerca non valida.");
     } else if (key === "ownName") {
       if (
         typeof value !== "string" ||
@@ -42,13 +48,16 @@ export function validateSettings(input, previous = DEFAULT_SETTINGS) {
         minSaving: [0, 900000],
         maxPrice: [1, 900000],
         minVolume: [0, 1000000],
+        minValue: [0, 900000],
+        scanLimit: [10, 300],
       };
       const [min, max] = limits[key];
       if (
         typeof value !== "number" ||
         !Number.isFinite(value) ||
         value < min ||
-        value > max
+        value > max ||
+        (key === "scanLimit" && !Number.isInteger(value))
       )
         throw new Error(`Valore fuori intervallo: ${key}`);
     }

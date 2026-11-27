@@ -1,11 +1,11 @@
-name: Segnala un problema
+name: Segnala un problema (Italiano)
 description: Errore dell'app o dei dati visualizzati
 body:
   - type: input
     id: version
     attributes:
       label: Versione e Windows
-      placeholder: "0.1.0, Windows 11 x64"
+      placeholder: "0.2.0, Windows 11 x64"
     validations:
       required: true
   - type: dropdown
@@ -21,7 +21,7 @@ body:
     id: reproduce
     attributes:
       label: Passi per riprodurre il problema
-      description: Indica oggetto, variante, piattaforma, filtri e messaggio di errore. Non inserire credenziali.
+      description: Indica oggetto, variante, piattaforma, filtri, stato di WARP e messaggio di errore. Non inserire credenziali.
     validations:
       required: true
   - type: textarea

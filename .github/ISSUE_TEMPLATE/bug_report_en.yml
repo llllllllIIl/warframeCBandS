@@ -1,0 +1,30 @@
+name: Bug report (English)
+description: Report an application, data or connectivity problem
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Application and Windows version
+      placeholder: "0.2.0, Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [Live, Demo]
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include item, exact variant, platform, filters, WARP state and visible error. Do not include credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

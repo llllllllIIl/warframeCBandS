@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { VERSION } from "../shared/settings.js";
 
 export class ApiError extends Error {
   constructor(message, code, status = 0) {
@@ -87,8 +88,7 @@ export class MarketClient {
           signal: AbortSignal.timeout(12000),
           headers: {
             Accept: "application/json",
-            "User-Agent":
-              "warframeCBandS/0.1.0 (independent personal desktop market companion)",
+            "User-Agent": `warframeCBandS/${VERSION} (independent personal desktop market companion)`,
             Platform: settings.platform,
             Language: "en",
             ...(path.startsWith("/v2/")

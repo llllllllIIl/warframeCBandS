@@ -1,8 +1,24 @@
 # Risoluzione dei problemi
 
+[English](en/TROUBLESHOOTING.md) · **Italiano**
+
 ## HTTP 403 / Cloudflare
 
 L’API può rifiutare traffico proveniente dalla rete del client. Il monitor si sospende e mostra l’errore. Riprova più tardi dalla tua rete oppure usa la demo per verificare l’app. Non è necessario inserire password o token; il programma non include meccanismi per aggirare la protezione. Un browser che apre correttamente il sito non garantisce accesso alle API da un client indipendente.
+
+## Cloudflare WARP sul PC personale dello sviluppatore
+
+**Segnalazione dello sviluppatore, 27 novembre 2026:** sul mio PC personale di sviluppo, con Cloudflare WARP attivo il monitor live non riesce a collegarsi alle API di warframe.market e restituisce HTTP 403. Si tratta di un comportamento locale osservato su questo PC; non è una dichiarazione che WARP sia sempre bloccato.
+
+Nella stessa giornata le verifiche successive hanno ricevuto catalogo, ordini e storico reali. Per una prova sul tuo computer puoi mettere temporaneamente WARP in pausa, aprire l’app in modalità Live e premere **Riprova**. Ripetere il confronto con WARP attivo aiuta a distinguere una differenza di connessione da un errore temporaneo del servizio. L’app non gestisce o disattiva WARP per te.
+
+WARP può cambiare l’IP con cui la connessione raggiunge il sito: [FAQ ufficiali Cloudflare](https://developers.cloudflare.com/warp-client/known-issues-and-faq/). Il nome Cloudflare nella risposta 403 identifica la protezione del sito e da solo non prova quale componente della connessione abbia causato il blocco.
+
+## Ricerca troppo lenta o oggetti di poco valore
+
+Usa **Impostazioni → Modalità di ricerca → Rapida**. La versione 0.2.0 parte da **20 pl di riferimento minimo** e **80 oggetti attivi per ciclo più la watchlist**. Puoi alzare il valore minimo o ridurre il gruppo attivo per concentrare il lavoro; una watchlist molto grande allunga comunque il ciclo.
+
+Il minimo non esclude un affare che costa meno di 20 pl se il suo riferimento è superiore alla soglia. La selezione iniziale dei nuovi oggetti dipende però dagli ordini recenti disponibili: la ricerca rapida copre un sottoinsieme del catalogo. Per oggetti specifici usa ricerca e watchlist; per l’intero catalogo scegli la modalità completa.
 
 ## Storico non disponibile
 

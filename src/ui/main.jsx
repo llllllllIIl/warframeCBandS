@@ -91,6 +91,7 @@ function App() {
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("all"),
     [page, setPage] = useState(0);
+  const [offerSort, setOfferSort] = useState("discount");
   const [listing, setListing] = useState({ rows: [], total: 0 }),
     [catalog, setCatalog] = useState([]);
   const [selected, setSelected] = useState(null),
@@ -154,7 +155,7 @@ function App() {
   }, [context]);
   useEffect(() => {
     setPage(0);
-  }, [view, query, category]);
+  }, [view, query, category, offerSort]);
   useEffect(() => {
     if (!state || view === "settings") return;
     const id = ++requestId.current;
@@ -169,7 +170,7 @@ function App() {
             .catch((e) => inform(e.message, true));
         else
           api
-            .rows({ view, query, category, page })
+            .rows({ view, query, category, page, sort: offerSort })
             .then((result) => {
               if (id !== requestId.current) return;
               setListing(result);
@@ -202,6 +203,7 @@ function App() {
     query,
     category,
     page,
+    offerSort,
     selected?.slug,
     selected?.variantKey,
   ]);
@@ -331,8 +333,8 @@ function App() {
             : state.enabled
               ? "IN AVVIO"
               : "IN PAUSA";
-  const coveragePercent = state.catalogCount
-    ? (state.coverage / state.catalogCount) * 100
+  const coveragePercent = state.scanPoolCount
+    ? (state.coverage / state.scanPoolCount) * 100
     : 0;
   return (
     <div className="app-shell">
@@ -596,14 +598,18 @@ function App() {
                 />
                 <Kpi
                   icon={Database}
-                  label="Catalogo controllato"
+                  label={
+                    state.settings.scanMode === "focused"
+                      ? "Oggetti nel ciclo rapido"
+                      : "Catalogo controllato"
+                  }
                   value={
                     <>
                       {fmt(state.coverage)}
-                      <small> / {fmt(state.catalogCount)}</small>
+                      <small> / {fmt(state.scanPoolCount)}</small>
                     </>
                   }
-                  note={`Scansione progressiva · ciclo ${state.cycle}`}
+                  note={`Valore minimo ${state.settings.minValue} pl · ciclo ${state.cycle}`}
                   accent="orange"
                 />
               </section>
@@ -613,7 +619,7 @@ function App() {
                     <div>
                       <h2>
                         {view === "deals"
-                          ? "Opportunità da cogliere"
+                          ? "Venditori sotto prezzo"
                           : view === "liquidity"
                             ? "Gli oggetti più liquidi"
                             : view === "watchlist"
@@ -627,7 +633,7 @@ function App() {
                       </h2>
                       <p>
                         {view === "deals"
-                          ? "Offerte recenti sotto il tuo riferimento di prezzo"
+                          ? "Offerte online con venditore, risparmio e confronto di prezzo"
                           : view === "liquidity"
                             ? "Ordinate per domanda, volumi e spread disponibili"
                             : view === "watchlist"
@@ -642,7 +648,12 @@ function App() {
                         className="icon-btn export-btn"
                         onClick={() =>
                           execute("export", () =>
-                            api.exportCsv({ view, query, category }),
+                            api.exportCsv({
+                              view,
+                              query,
+                              category,
+                              sort: offerSort,
+                            }),
                           )
                         }
                       >
@@ -675,11 +686,30 @@ function App() {
                       <span>Filtri</span>
                     </button>
                   </div>
+                  {view === "deals" && (
+                    <BargainFilters
+                      settings={state.settings}
+                      sort={offerSort}
+                      onSort={setOfferSort}
+                      busy={busy}
+                      onSave={(patch) =>
+                        execute("filters", async () => {
+                          const result = await api.settings(patch);
+                          inform("Ricerca offerte aggiornata.");
+                          return result;
+                        })
+                      }
+                    />
+                  )}
                   <div className="inline-search">
                     <Search size={15} />
                     <input
                       aria-label="Filtra oggetti"
-                      placeholder="Filtra per nome…"
+                      placeholder={
+                        view === "deals"
+                          ? "Oggetto o venditore…"
+                          : "Filtra per nome…"
+                      }
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
@@ -754,10 +784,13 @@ function App() {
                     </div>
                   ) : (
                     <div className="table-scroll">
-                      <table>
+                      <table
+                        className={view === "deals" ? "bargains-table" : ""}
+                      >
                         <thead>
                           <tr>
                             <th>OGGETTO</th>
+                            {view === "deals" && <th>VENDITORE</th>}
                             <th>
                               PREZZO <small>pl / unità</small>
                             </th>
@@ -767,6 +800,11 @@ function App() {
                             <th>
                               {view === "liquidity" ? "LIQUIDITÀ" : "SCONTO"}
                             </th>
+                            {view === "deals" && (
+                              <th>
+                                RISPARMIO<small>pl / lotto</small>
+                              </th>
+                            )}
                             <th aria-label="Azioni" />
                           </tr>
                         </thead>
@@ -806,6 +844,19 @@ function App() {
                                   </div>
                                 </div>
                               </td>
+                              {view === "deals" && (
+                                <td className="seller-cell">
+                                  <strong className="seller-name">
+                                    {row.bestSell.user.name}
+                                  </strong>
+                                  <small>
+                                    {row.bestSell.user.status === "ingame"
+                                      ? "● In gioco"
+                                      : "● Online"}{" "}
+                                    · {age(row.updatedAt)}
+                                  </small>
+                                </td>
+                              )}
                               <td>
                                 <strong className="price">
                                   {fmt(row.bestSell?.unitPrice)} <span>pl</span>
@@ -855,6 +906,19 @@ function App() {
                                   </>
                                 )}
                               </td>
+                              {view === "deals" && (
+                                <td className="saving-cell">
+                                  <strong>
+                                    {fmt(row.saving * row.variant.perTrade)}{" "}
+                                    <span>pl</span>
+                                  </strong>
+                                  <small>
+                                    {row.variant.perTrade > 1
+                                      ? `${row.variant.perTrade} unità · totale ${fmt(row.bestSell.platinum)} pl`
+                                      : "1 unità"}
+                                  </small>
+                                </td>
+                              )}
                               <td>
                                 <button
                                   className="buy-btn"
@@ -889,7 +953,7 @@ function App() {
                       {view === "catalog"
                         ? `${catalog.length} risultati visualizzati`
                         : listing.total
-                          ? `${page * 30 + 1}–${Math.min((page + 1) * 30, listing.total)} di ${listing.total} varianti`
+                          ? `${page * 30 + 1}–${Math.min((page + 1) * 30, listing.total)} di ${listing.total} ${view === "deals" ? "offerte" : "varianti"}`
                           : "In attesa di dati"}
                     </span>
                     {view !== "catalog" && (
@@ -952,8 +1016,10 @@ function App() {
                     {state.mode === "demo"
                       ? "Prova grafici, varianti, Buy e Flash sell. Tutti i valori e i giocatori sono fittizi."
                       : state.lastItem
-                        ? `Ultimo oggetto: ${state.lastItem}. Ordini recenti ogni 60 s; catalogo a rotazione.`
-                        : "Catalogo completo a rotazione, con priorità a ordini recenti e watchlist."}
+                        ? `Ultimo oggetto: ${state.lastItem}. ${state.settings.scanMode === "focused" ? `Ricerca rapida su ${state.scanPoolCount} oggetti; valore minimo ${state.settings.minValue} pl.` : "Catalogo completo a rotazione."}`
+                        : state.settings.scanMode === "focused"
+                          ? `Ricerca rapida: fino a ${state.settings.scanLimit} oggetti attivi più watchlist. Valore minimo ${state.settings.minValue} pl.`
+                          : "Catalogo completo a rotazione, con priorità a ordini recenti e watchlist."}
                   </p>
                 </div>
                 <div className="scan-progress">
@@ -1642,6 +1708,102 @@ function DetailPanel({
   );
 }
 
+function BargainFilters({ settings, sort, onSort, onSave, busy }) {
+  const [draft, setDraft] = useState({
+    maxPrice: settings.maxPrice,
+    minDiscount: settings.minDiscount,
+    minValue: settings.minValue,
+  });
+  useEffect(
+    () =>
+      setDraft({
+        maxPrice: settings.maxPrice,
+        minDiscount: settings.minDiscount,
+        minValue: settings.minValue,
+      }),
+    [settings.maxPrice, settings.minDiscount, settings.minValue],
+  );
+  return (
+    <form
+      className="bargain-filters"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(draft);
+      }}
+    >
+      <label>
+        Budget massimo
+        <input
+          aria-label="Budget massimo offerte"
+          type="number"
+          required
+          min="1"
+          max="900000"
+          value={draft.maxPrice}
+          onChange={(e) =>
+            setDraft((d) => ({
+              ...d,
+              maxPrice: e.target.value === "" ? "" : Number(e.target.value),
+            }))
+          }
+        />
+        <small>pl / lotto</small>
+      </label>
+      <label>
+        Sconto minimo
+        <input
+          aria-label="Sconto minimo offerte"
+          type="number"
+          required
+          min="0"
+          max="95"
+          value={draft.minDiscount}
+          onChange={(e) =>
+            setDraft((d) => ({
+              ...d,
+              minDiscount: e.target.value === "" ? "" : Number(e.target.value),
+            }))
+          }
+        />
+        <small>%</small>
+      </label>
+      <label>
+        Valore minimo
+        <input
+          aria-label="Valore minimo offerte"
+          type="number"
+          required
+          min="0"
+          max="900000"
+          value={draft.minValue}
+          onChange={(e) =>
+            setDraft((d) => ({
+              ...d,
+              minValue: e.target.value === "" ? "" : Number(e.target.value),
+            }))
+          }
+        />
+        <small>pl di riferimento</small>
+      </label>
+      <button className="btn secondary" disabled={Boolean(busy)} type="submit">
+        Applica
+      </button>
+      <label className="offer-sort">
+        Ordina per
+        <select
+          aria-label="Ordina offerte"
+          value={sort}
+          onChange={(e) => onSort(e.target.value)}
+        >
+          <option value="discount">Sconto maggiore</option>
+          <option value="price">Prezzo più basso</option>
+          <option value="saving">Risparmio maggiore</option>
+        </select>
+      </label>
+    </form>
+  );
+}
+
 function SettingsPanel({ settings, onSave, busy, demo }) {
   const [draft, setDraft] = useState(settings);
   const saved = JSON.stringify(settings);
@@ -1657,138 +1819,192 @@ function SettingsPanel({ settings, onSave, busy, demo }) {
         onSave(draft);
       }}
     >
-      <div className="settings-intro">
-        <div className="settings-icon">
-          <Settings size={22} />
+      <fieldset className="settings-fields" disabled={Boolean(busy)}>
+        <div className="settings-intro">
+          <div className="settings-icon">
+            <Settings size={22} />
+          </div>
+          <div>
+            <h2>Preferenze del monitor</h2>
+            <p>
+              {demo
+                ? "Le modifiche in demo sono temporanee."
+                : "Le preferenze vengono salvate solo su questo computer."}
+            </p>
+          </div>
         </div>
-        <div>
-          <h2>Preferenze del monitor</h2>
-          <p>
-            {demo
-              ? "Le modifiche in demo sono temporanee."
-              : "Le preferenze vengono salvate solo su questo computer."}
-          </p>
-        </div>
-      </div>
-      <div className="settings-section">
-        <h3>Il tuo mercato</h3>
-        <div className="settings-grid">
-          <label>
-            Piattaforma
-            <select
-              value={draft.platform}
-              onChange={(e) => field("platform", e.target.value)}
-            >
-              <option value="pc">PC</option>
-              <option value="ps4">PlayStation</option>
-              <option value="xbox">Xbox</option>
-              <option value="switch">Nintendo Switch</option>
-              <option value="mobile">Mobile</option>
-            </select>
-          </label>
-          <label>
-            Il tuo nome in gioco <span>(facoltativo)</span>
-            <input
-              value={draft.ownName}
-              maxLength={64}
-              placeholder="Per escludere i tuoi ordini"
-              onChange={(e) => field("ownName", e.target.value.trim())}
-            />
-          </label>
-        </div>
-        <Toggle
-          checked={draft.crossplay}
-          onChange={(v) => field("crossplay", v)}
-          label="Includi gli ordini crossplay"
-          note="Il riferimento storico legacy viene disattivato: si confrontano solo inserzioni compatibili."
-        />
-        <Toggle
-          checked={draft.ingameOnly}
-          onChange={(v) => field("ingameOnly", v)}
-          label="Mostra solo giocatori in gioco"
-          note="Esclude i profili online sul sito ma non segnalati in gioco."
-        />
-      </div>
-      <div className="settings-section">
-        <h3>Cosa cerchi in un’offerta</h3>
-        <div className="settings-grid">
-          {[
-            ["minDiscount", "Sconto minimo", "%", 0, 95],
-            ["minSaving", "Risparmio minimo per unità", "pl", 0, 900000],
-            ["maxPrice", "Prezzo massimo per lotto", "pl", 1, 900000],
-            [
-              "minVolume",
-              "Volume medio minimo dichiarato",
-              "unità/giorno",
-              0,
-              1000000,
-            ],
-          ].map(([key, label, unit, min, max]) => (
-            <label key={key}>
-              {label}
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  required
-                  min={min}
-                  max={max}
-                  step="any"
-                  value={draft[key]}
-                  onChange={(e) =>
-                    field(
-                      key,
-                      e.target.value === "" ? "" : Number(e.target.value),
-                    )
-                  }
-                />
-                <span>{unit}</span>
-              </div>
+        <div className="settings-section">
+          <h3>Il tuo mercato</h3>
+          <div className="settings-grid">
+            <label>
+              Piattaforma
+              <select
+                value={draft.platform}
+                onChange={(e) => field("platform", e.target.value)}
+              >
+                <option value="pc">PC</option>
+                <option value="ps4">PlayStation</option>
+                <option value="xbox">Xbox</option>
+                <option value="switch">Nintendo Switch</option>
+                <option value="mobile">Mobile</option>
+              </select>
             </label>
-          ))}
+            <label>
+              Il tuo nome in gioco <span>(facoltativo)</span>
+              <input
+                value={draft.ownName}
+                maxLength={64}
+                placeholder="Per escludere i tuoi ordini"
+                onChange={(e) => field("ownName", e.target.value.trim())}
+              />
+            </label>
+          </div>
+          <Toggle
+            checked={draft.crossplay}
+            onChange={(v) => field("crossplay", v)}
+            label="Includi gli ordini crossplay"
+            note="Il riferimento storico legacy viene disattivato: si confrontano solo inserzioni compatibili."
+          />
+          <Toggle
+            checked={draft.ingameOnly}
+            onChange={(v) => field("ingameOnly", v)}
+            label="Mostra solo giocatori in gioco"
+            note="Esclude i profili online sul sito ma non segnalati in gioco."
+          />
         </div>
-        <p className="setting-help">
-          Con volume minimo 0 sono ammesse anche opportunità basate sulla
-          mediana delle inserzioni. Una soglia maggiore richiede uno storico
-          comparabile. Nessuna stima garantisce una vendita.
-        </p>
-      </div>
-      <div className="settings-section">
-        <h3>Aggiornamenti</h3>
-        <Toggle
-          checked={draft.autoStart}
-          onChange={(v) => field("autoStart", v)}
-          label="Avvia il monitor all’apertura"
-          note="L’app deve restare aperta per monitorare il mercato."
-        />
-        <Toggle
-          checked={draft.notifications}
-          onChange={(v) => field("notifications", v)}
-          label="Notifiche desktop per le opportunità"
-          note="Solo in modalità live, con un massimo di una notifica al minuto."
-        />
-      </div>
-      <div className="settings-boundaries">
-        <ShieldCheck size={20} />
-        <div>
-          <strong>Il gioco resta nelle tue mani.</strong>
-          <p>
-            L’app legge solo API pubbliche e salva una cache locale. Buy e Flash
-            sell preparano messaggi copiabili: nessun accesso alla memoria,
-            nessuna pressione automatica di tasti, nessun acquisto o annuncio
-            automatico.
+        <div className="settings-section">
+          <h3>Quanto cercare</h3>
+          <div className="settings-grid">
+            <label>
+              Modalità di ricerca
+              <select
+                value={draft.scanMode}
+                onChange={(e) => field("scanMode", e.target.value)}
+              >
+                <option value="focused">
+                  Rapida · attività recente e watchlist
+                </option>
+                <option value="all">Catalogo completo · più lento</option>
+              </select>
+            </label>
+            <label>
+              Oggetti attivi per ciclo
+              <input
+                type="number"
+                required
+                min="10"
+                max="300"
+                step="1"
+                value={draft.scanLimit}
+                onChange={(e) =>
+                  field(
+                    "scanLimit",
+                    e.target.value === "" ? "" : Number(e.target.value),
+                  )
+                }
+              />
+            </label>
+          </div>
+          <p className="setting-help">
+            La ricerca rapida seleziona oggetti dagli ordini recenti e dai
+            riferimenti già raccolti: 80 per ciclo come impostazione iniziale,
+            più la watchlist. La soglia di 20 pl riguarda il valore di
+            riferimento: puoi trovare un acquisto a meno. Il catalogo completo
+            resta ricercabile manualmente.
           </p>
         </div>
-      </div>
-      <div className="settings-footer">
-        <span>
-          Massimo due richieste API al secondo · Cache locale · Nessun login
-          richiesto
-        </span>
-        <button className="btn primary" disabled={Boolean(busy)} type="submit">
-          <Check size={16} />
-          Salva impostazioni
-        </button>
-      </div>
+        <div className="settings-section">
+          <h3>Cosa cerchi in un’offerta</h3>
+          <div className="settings-grid">
+            {[
+              ["minDiscount", "Sconto minimo", "%", 0, 95],
+              ["minSaving", "Risparmio minimo per unità", "pl", 0, 900000],
+              ["maxPrice", "Prezzo massimo per lotto", "pl", 1, 900000],
+              [
+                "minValue",
+                "Valore minimo di riferimento",
+                "pl / unità",
+                0,
+                900000,
+              ],
+              [
+                "minVolume",
+                "Volume medio minimo dichiarato",
+                "unità/giorno",
+                0,
+                1000000,
+              ],
+            ].map(([key, label, unit, min, max]) => (
+              <label key={key}>
+                {label}
+                <div className="input-with-unit">
+                  <input
+                    type="number"
+                    required
+                    min={min}
+                    max={max}
+                    step="any"
+                    value={draft[key]}
+                    onChange={(e) =>
+                      field(
+                        key,
+                        e.target.value === "" ? "" : Number(e.target.value),
+                      )
+                    }
+                  />
+                  <span>{unit}</span>
+                </div>
+              </label>
+            ))}
+          </div>
+          <p className="setting-help">
+            Con volume minimo 0 sono ammesse anche opportunità basate sulla
+            mediana delle inserzioni. Una soglia maggiore richiede uno storico
+            comparabile. Nessuna stima garantisce una vendita.
+          </p>
+        </div>
+        <div className="settings-section">
+          <h3>Aggiornamenti</h3>
+          <Toggle
+            checked={draft.autoStart}
+            onChange={(v) => field("autoStart", v)}
+            label="Avvia il monitor all’apertura"
+            note="L’app deve restare aperta per monitorare il mercato."
+          />
+          <Toggle
+            checked={draft.notifications}
+            onChange={(v) => field("notifications", v)}
+            label="Notifiche desktop per le opportunità"
+            note="Solo in modalità live, con un massimo di una notifica al minuto."
+          />
+        </div>
+        <div className="settings-boundaries">
+          <ShieldCheck size={20} />
+          <div>
+            <strong>Il gioco resta nelle tue mani.</strong>
+            <p>
+              L’app legge solo API pubbliche e salva una cache locale. Buy e
+              Flash sell preparano messaggi copiabili: nessun accesso alla
+              memoria, nessuna pressione automatica di tasti, nessun acquisto o
+              annuncio automatico.
+            </p>
+          </div>
+        </div>
+        <div className="settings-footer">
+          <span>
+            Massimo due richieste API al secondo · Cache locale · Nessun login
+            richiesto
+          </span>
+          <button
+            className="btn primary"
+            disabled={Boolean(busy)}
+            type="submit"
+          >
+            <Check size={16} />
+            Salva impostazioni
+          </button>
+        </div>
+      </fieldset>
     </form>
   );
 }

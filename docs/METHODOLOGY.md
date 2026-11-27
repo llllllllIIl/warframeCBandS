@@ -1,5 +1,7 @@
 # Metodologia dei prezzi e della liquidità
 
+[English](en/METHODOLOGY.md) · **Italiano**
+
 ## Dati accettati
 
 Il catalogo è normalizzato dall’array `data` v2. Uno slug valido usa solo lettere minuscole, numeri e underscore. Gli ordini devono avere ID, prezzo intero positivo, quantità valida, proprietario identificato, nome utilizzabile in un whisper e stato `online` o `ingame`.
@@ -38,7 +40,9 @@ risparmioPerUnità = riferimento - prezzoPerUnità
 scontoPercentuale = 100 × risparmioPerUnità / riferimento
 ```
 
-Un’opportunità richiede tutti i filtri dell’utente e un controllo entro tre minuti. Se il volume minimo è maggiore di zero, richiede inoltre storico comparabile idoneo. La mediana delle richieste limita gli outlier, ma rimane manipolabile da più utenti: non costituisce garanzia di valore o di rivendita.
+Vengono valutati separatamente fino ai dieci venditori distinti più economici per variante. Il riferimento di ognuno usa il book completo, escludendo quel venditore. Nella tabella le righe sono offerte di singoli venditori.
+
+La soglia iniziale di valore minimo è **20 pl di riferimento per unità**. Il prezzo richiesto può essere più basso della soglia. Un’opportunità richiede tutti i filtri dell’utente e un controllo entro tre minuti. Se il volume minimo è maggiore di zero, richiede inoltre storico comparabile idoneo. La mediana delle richieste limita gli outlier, ma rimane manipolabile da più utenti: non costituisce garanzia di valore o di rivendita.
 
 ## Punteggio di liquidità
 

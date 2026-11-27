@@ -56,6 +56,34 @@ try {
   ).toEqual({ require: "undefined", process: "undefined" });
   addCheck("Avvio desktop, isolamento del renderer, demo e grafico");
 
+  await page.getByLabel("Filtra oggetti").fill("Arcane Energize");
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await expect(page.locator(".seller-name")).toHaveCount(2);
+  await page.getByLabel("Ordina offerte").selectOption("price");
+  await expect(
+    page.locator("tbody tr").first().locator(".price"),
+  ).toContainText("72");
+  await page
+    .locator("tbody tr")
+    .filter({ hasText: "Demo_Seller_0_1" })
+    .getByRole("button", { name: "Buy", exact: true })
+    .click();
+  await expect(page.locator(".whisper")).toContainText("/w Demo_Seller_0_1");
+  await expect(page.locator(".whisper")).toContainText("for 80 platinum");
+  await page.getByLabel("Chiudi messaggio", { exact: true }).click();
+  await page.getByLabel("Budget massimo offerte").fill("75");
+  await page.getByRole("button", { name: "Applica", exact: true }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator(".seller-name")).toContainText("Demo_Seller_0_0");
+  await page.getByLabel("Budget massimo offerte").fill("10000");
+  await page.getByRole("button", { name: "Applica", exact: true }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await page.getByLabel("Ordina offerte").selectOption("discount");
+  await page.getByLabel("Filtra oggetti").fill("");
+  addCheck(
+    "Più venditori sotto prezzo, acquisto del venditore selezionato, budget e ordinamento",
+  );
+
   await page.getByLabel("Cerca nel catalogo").fill("Arcane Energize");
   await page
     .locator(".search-results")
@@ -121,6 +149,41 @@ try {
   addCheck("Classifica liquidità e filtro dell’intero catalogo");
 
   await page.getByRole("button", { name: "Impostazioni", exact: true }).click();
+  await expect(page.getByLabel("Valore minimo di riferimento")).toHaveValue(
+    "20",
+  );
+  await expect(page.getByLabel("Oggetti attivi per ciclo")).toHaveValue("80");
+  await expect(page.getByLabel("Modalità di ricerca")).toHaveValue("focused");
+  await page.getByLabel("Modalità di ricerca").selectOption("all");
+  await page.getByLabel("Oggetti attivi per ciclo").fill("40");
+  await page.getByRole("button", { name: "Salva impostazioni" }).click();
+  await expect
+    .poll(() =>
+      page
+        .evaluate(() => window.market.state())
+        .then((s) => s.settings.scanMode),
+    )
+    .toBe("all");
+  await expect(
+    page.getByRole("button", { name: "Salva impostazioni" }),
+  ).toBeEnabled();
+  await expect(page.getByLabel("Modalità di ricerca")).toHaveValue("all");
+  await page.getByLabel("Modalità di ricerca").selectOption("focused");
+  await page.getByLabel("Oggetti attivi per ciclo").fill("80");
+  await page.getByRole("button", { name: "Salva impostazioni" }).click();
+  await expect
+    .poll(() =>
+      page
+        .evaluate(() => window.market.state())
+        .then((s) => s.settings.scanMode),
+    )
+    .toBe("focused");
+  await expect(
+    page.getByRole("button", { name: "Salva impostazioni" }),
+  ).toBeEnabled();
+  addCheck(
+    "Soglia predefinita 20 pl e scelta tra ciclo rapido da 80 oggetti e catalogo completo",
+  );
   await page.getByLabel("Sconto minimo", { exact: false }).fill("95");
   await page.getByRole("button", { name: "Salva impostazioni" }).click();
   await expect(page.getByText("Impostazioni aggiornate.")).toBeVisible();

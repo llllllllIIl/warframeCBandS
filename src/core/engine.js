@@ -5,19 +5,21 @@ import {
   validateSettings,
   contextKey,
   FRESH_MS,
+  VERSION,
 } from "../shared/settings.js";
 import {
   normalizeItem,
   normalizeOrder,
   analyzeItem,
   qualifies,
+  bargainOffers,
   buildWhisper,
 } from "./market.js";
 import { createDemo } from "./demo.js";
 
 const HISTORY_TTL = 6 * 3600_000;
 const stripDetail = (a) => {
-  const { history, observations, sells, buys, ...summary } = a;
+  const { history, observations, sells, buys, offers, order, ...summary } = a;
   return summary;
 };
 
@@ -62,6 +64,8 @@ export class MarketEngine extends EventEmitter {
     this.lastNotificationAt = 0;
     this.lastEmitAt = 0;
     this.closed = false;
+    this.recentActivity = new Map();
+    this.focusPool = [];
   }
   async initialize() {
     this.liveState = await this.store.load();
@@ -79,6 +83,7 @@ export class MarketEngine extends EventEmitter {
     if (this.store.warning) this.warning = this.store.warning;
     if (this.mode === "demo") this.loadDemo();
     else this.restoreLive();
+    this.refreshFocusPool();
     return this.snapshot();
   }
   restoreLive() {
@@ -126,7 +131,7 @@ export class MarketEngine extends EventEmitter {
     const now = this.now(),
       all = [...this.analyses.values()];
     const fresh = all.filter((a) => now - a.updatedAt <= FRESH_MS);
-    const deals = fresh.filter((a) => qualifies(a, this.settings, now));
+    const deals = fresh.flatMap((a) => bargainOffers(a, this.settings, now));
     return {
       mode: this.mode,
       enabled: this.enabled,
@@ -136,6 +141,10 @@ export class MarketEngine extends EventEmitter {
       settings: this.settings,
       watchlist: [...this.watchlist],
       catalogCount: this.catalog.length,
+      scanPoolCount:
+        this.mode === "demo" || this.settings.scanMode === "all"
+          ? this.catalog.length
+          : this.focusPool.length,
       coverage: this.coverage.size,
       cycle: this.cycle,
       analyzedCount: all.length,
@@ -149,7 +158,7 @@ export class MarketEngine extends EventEmitter {
       lastRecentAt: this.lastRecentAt,
       lastItem: this.lastItem || null,
       generatedAt: now,
-      version: "0.1.0",
+      version: VERSION,
     };
   }
   publish(force = false) {
@@ -157,30 +166,58 @@ export class MarketEngine extends EventEmitter {
     this.lastEmitAt = this.now();
     this.emit("state", this.snapshot());
   }
-  rows({ view = "deals", query = "", category = "all", page = 0 } = {}) {
+  rows({
+    view = "deals",
+    query = "",
+    category = "all",
+    page = 0,
+    sort = "discount",
+  } = {}) {
     if (
       !["deals", "liquidity", "watchlist"].includes(view) ||
       typeof query !== "string" ||
       query.length > 120 ||
       !Number.isInteger(page) ||
       page < 0 ||
-      page > 10000
+      page > 10000 ||
+      !["discount", "price", "saving"].includes(sort)
     )
       throw new Error("Filtri non validi.");
     const now = this.now();
-    let rows = [...this.analyses.values()].filter(
-      (a) =>
-        (view !== "deals" || qualifies(a, this.settings, now)) &&
-        (view !== "watchlist" || this.watchlist.has(a.item.slug)) &&
-        a.item.name.toLowerCase().includes(query.toLowerCase()) &&
-        (category === "all" ||
-          (category === "prime"
-            ? a.item.slug.includes("_prime_")
-            : a.item.tags.includes(category))),
-    );
+    let rows = [...this.analyses.values()]
+      .flatMap((a) =>
+        view === "deals"
+          ? bargainOffers(a, this.settings, now).map((offer) => ({
+              ...a,
+              ...offer,
+              bestSell: offer.order,
+              analysisId: a.id,
+              id: `${a.id}:${offer.order.id}`,
+            }))
+          : [a],
+      )
+      .filter(
+        (a) =>
+          (view !== "deals" || qualifies(a, this.settings, now)) &&
+          (view !== "watchlist" || this.watchlist.has(a.item.slug)) &&
+          (a.item.name.toLowerCase().includes(query.toLowerCase()) ||
+            (view === "deals" &&
+              a.bestSell?.user.name
+                .toLowerCase()
+                .includes(query.toLowerCase()))) &&
+          (category === "all" ||
+            (category === "prime"
+              ? a.item.slug.includes("_prime_")
+              : a.item.tags.includes(category))),
+      );
     rows.sort(
       view === "deals"
-        ? (a, b) => b.discount - a.discount
+        ? sort === "price"
+          ? (a, b) => a.bestSell.unitPrice - b.bestSell.unitPrice
+          : sort === "saving"
+            ? (a, b) =>
+                b.saving * b.variant.perTrade - a.saving * a.variant.perTrade
+            : (a, b) => b.discount - a.discount || b.saving - a.saving
         : (a, b) => b.liquidity - a.liquidity || b.updatedAt - a.updatedAt,
     );
     return {
@@ -212,6 +249,42 @@ export class MarketEngine extends EventEmitter {
           (a) => a.item.slug === i.slug,
         ),
       }));
+  }
+  refreshFocusPool() {
+    const now = this.now(),
+      candidates = new Map();
+    for (const [slug, activity] of this.recentActivity) {
+      if (activity.price >= this.settings.minValue)
+        candidates.set(slug, activity.count * 5);
+    }
+    for (const analysis of this.analyses.values()) {
+      if (
+        now - analysis.updatedAt > 24 * 3600000 ||
+        analysis.reference < this.settings.minValue ||
+        !analysis.reference
+      )
+        continue;
+      const slug = analysis.item.slug;
+      candidates.set(
+        slug,
+        Math.max(
+          candidates.get(slug) || 0,
+          analysis.liquidity * 2 +
+            (this.recentActivity.get(slug)?.count || 0) * 5,
+        ),
+      );
+    }
+    const watched = [...this.watchlist].filter((slug) => this.items.has(slug));
+    const selected = [...candidates]
+      .filter(([slug]) => this.items.has(slug) && !this.watchlist.has(slug))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, this.settings.scanLimit)
+      .map(([slug]) => slug);
+    this.focusPool = [...watched, ...selected];
+    if (this.settings.scanMode === "focused" && this.mode === "live")
+      this.coverage = new Set(
+        [...this.coverage].filter((slug) => this.focusPool.includes(slug)),
+      );
   }
   async start() {
     if (this.closed || this.loading || this.enabled) return this.snapshot();
@@ -284,6 +357,22 @@ export class MarketEngine extends EventEmitter {
               .filter(Boolean),
           ),
         ];
+        this.recentActivity.clear();
+        const byId = new Map(this.catalog.map((item) => [item.id, item]));
+        for (const raw of recent) {
+          const item = byId.get(raw.itemId);
+          if (!item) continue;
+          const order = normalizeOrder(raw, item, this.settings);
+          if (!order) continue;
+          const activity = this.recentActivity.get(item.slug) || {
+            count: 0,
+            price: 0,
+          };
+          activity.count++;
+          activity.price = Math.max(activity.price, order.unitPrice);
+          this.recentActivity.set(item.slug, activity);
+        }
+        this.refreshFocusPool();
         this.lastRecentAt = this.now();
       }
       if (!this.enabled) return;
@@ -295,7 +384,15 @@ export class MarketEngine extends EventEmitter {
           this.now() - (this.lastWatchAt.get(s) || 0) >= 60000,
       );
       // Reserve every third turn for the full catalog so recent activity cannot starve it.
-      if (this.turn % 3 !== 0 && watched.length) slug = watched[0];
+      if (this.settings.scanMode === "focused") {
+        let remaining = this.focusPool.filter((id) => !this.coverage.has(id));
+        if (!remaining.length && this.focusPool.length) {
+          this.coverage.clear();
+          this.cycle++;
+          remaining = this.focusPool;
+        }
+        slug = remaining[0];
+      } else if (this.turn % 3 !== 0 && watched.length) slug = watched[0];
       else if (this.turn % 3 !== 0 && this.recentQueue.length)
         slug = this.recentQueue.shift();
       else {
@@ -310,7 +407,8 @@ export class MarketEngine extends EventEmitter {
         await this.scan(this.items.get(slug));
         if (generation !== this.generation) return;
         this.lastWatchAt.set(slug, this.now());
-        this.coverage.add(slug);
+        if (this.settings.scanMode === "all" || this.focusPool.includes(slug))
+          this.coverage.add(slug);
         this.scanCount++;
         this.lastItem = this.items.get(slug)?.name;
       }
@@ -453,6 +551,10 @@ export class MarketEngine extends EventEmitter {
   async setSettings(patch) {
     const next = validateSettings(patch, this.settings),
       changed = contextKey(next) !== contextKey(this.settings),
+      planChanged =
+        next.scanMode !== this.settings.scanMode ||
+        next.minValue !== this.settings.minValue ||
+        next.scanLimit !== this.settings.scanLimit,
       resume = this.enabled;
     this.settings = next;
     if (changed) {
@@ -470,8 +572,16 @@ export class MarketEngine extends EventEmitter {
       this.lastRecentAt = 0;
       this.recentQueue = [];
       this.lastWatchAt.clear();
+      this.recentActivity.clear();
+      this.focusPool = [];
       if (this.mode === "demo") this.loadDemo();
     }
+    if (planChanged) {
+      this.coverage.clear();
+      this.cursor = 0;
+      this.cycle = 1;
+    }
+    if (changed || planChanged) this.refreshFocusPool();
     await this.persist();
     this.publish(true);
     if (changed && resume) await this.start();
@@ -498,8 +608,11 @@ export class MarketEngine extends EventEmitter {
     this.lastRecentAt = 0;
     this.recentQueue = [];
     this.lastWatchAt.clear();
+    this.recentActivity.clear();
+    this.focusPool = [];
     if (mode === "demo") this.loadDemo();
     else this.restoreLive();
+    this.refreshFocusPool();
     this.publish(true);
     return mode === "live" ? this.start() : this.snapshot();
   }
@@ -507,6 +620,7 @@ export class MarketEngine extends EventEmitter {
     if (!this.items.has(slug)) throw new Error("Oggetto non valido.");
     if (this.watchlist.has(slug)) this.watchlist.delete(slug);
     else this.watchlist.add(slug);
+    this.refreshFocusPool();
     await this.persist();
     this.publish(true);
     return [...this.watchlist];

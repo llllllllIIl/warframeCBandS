@@ -1,5 +1,7 @@
 # Architettura
 
+[English](en/ARCHITECTURE.md) · **Italiano**
+
 ## Processi e confini
 
 ```mermaid
@@ -35,7 +37,9 @@ Rete, 429, 509 e 5xx prevedono fino a tre tentativi totali e un cooldown globale
 
 ## Monitor
 
-`src/core/engine.js` carica il catalogo completo, elabora gli ordini recenti e ruota tutti gli oggetti. Un turno ogni tre è riservato alla rotazione; la watchlist e gli ordini recenti occupano gli altri quando disponibili. La copertura tiene conto degli oggetti controllati nel ciclo. Cambiare piattaforma, crossplay, nome da escludere o filtro “in gioco” invalida analisi, book e messaggi preparati; risposte tardive di un altro contesto vengono ignorate.
+`src/core/engine.js` carica il catalogo completo per la ricerca manuale. La modalità rapida iniziale seleziona fino a 80 oggetti attivi da ordini recenti e riferimenti in cache, più gli oggetti in watchlist; il valore minimo iniziale è 20 pl. I prezzi recenti servono a selezionare i nuovi oggetti, mentre le opportunità usano il riferimento comparabile della variante. La watchlist precede gli altri elementi. La copertura conta gli oggetti controllati nel gruppo attivo e il rinnovo degli ordini recenti conserva gli elementi già visitati nel ciclo.
+
+Nella modalità completa facoltativa viene ruotato tutto il catalogo: un turno ogni tre è riservato alla rotazione, con watchlist e ordini recenti negli altri. Le tabelle delle opportunità mostrano fino a dieci venditori distinti per variante; le altre viste restano aggregate per variante. Cambiare piattaforma, crossplay, nome da escludere o filtro “in gioco” invalida analisi, book e messaggi preparati; risposte tardive di un altro contesto vengono ignorate.
 
 Le tabelle sono paginate nel processo principale, 30 varianti per pagina. Il catalogo può essere cercato integralmente e restituisce fino a 60 corrispondenze per ricerca. I dettagli contengono solo lo storico dell’oggetto selezionato, riducendo il traffico IPC.
 

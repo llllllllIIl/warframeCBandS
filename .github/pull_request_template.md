@@ -1,10 +1,11 @@
-Descrivi il problema e il comportamento risultante.
+Describe the problem and resulting behavior. / Descrivi il problema e il comportamento risultante.
 
-Verifiche eseguite:
+Checks / Verifiche:
 
-- [ ] Test del motore pertinenti
-- [ ] Build e scenari desktop interessati
-- [ ] Dati demo e live ancora distinti
-- [ ] Nessun accesso o automazione del gioco
+- [ ] Relevant engine tests / Test del motore pertinenti
+- [ ] Build and affected desktop scenarios / Build e scenari desktop interessati
+- [ ] Demo and live data remain distinct / Dati demo e live distinti
+- [ ] No game access or automation / Nessun accesso o automazione del gioco
+- [ ] English and Italian docs aligned / Documentazione italiana e inglese allineata
 
-Eventuali limiti della verifica live:
+Live-verification limitations, including WARP state / Limiti della verifica live, incluso lo stato di WARP:

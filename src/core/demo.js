@@ -100,6 +100,7 @@ export function createDemo(now = Date.now()) {
     const orders = [makeOrder("sell", 0, ask)];
     for (let n = 1; n <= 9; n++)
       orders.push(makeOrder("sell", n, Math.round(avg * (0.96 + n * 0.015))));
+    if (slug === "arcane_energize") orders[1].platinum = 80;
     for (let n = 0; n < 7; n++)
       orders.push(makeOrder("buy", n, Math.max(1, bid - n * 2)));
     if (maxRank != null)

@@ -20,9 +20,9 @@ Il titolo del progetto è **warframeCB&S**. Il nome tecnico della repository e d
 
 ## Quando è utile
 
-- Confrontare prezzi e risparmiare platini sugli acquisti.
+- trovare prezzi bassi e risparmiare platini sugli acquisti.
 - Individuare venditori online con offerte sotto il riferimento comparabile.
-- Trovare compratori per un Flash sell manuale e valutare la domanda disponibile.
+- Trovare compratori per un Flash sell manuale e valutare la domanda disponibile (da player con 3.4k ore non consigliato).
 
 Il prezzo basso da solo non garantisce una rivendita: controlla variante, domanda, freschezza dell’ordine e riferimento. L’app non prevede tempi o profitti certi.
 
